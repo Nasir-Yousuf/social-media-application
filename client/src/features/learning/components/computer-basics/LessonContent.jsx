@@ -25,13 +25,24 @@ import SystemFeedbackLoopSimulator from './SystemFeedbackLoopSimulator';
 import EducationalContentRenderer from './EducationalContentRenderer';
 
 // Interactive Simulators for Modules 2, 3, 4, 5, 6
+import CpuInternalsLab from './CpuInternalsLab';
 import CpuBusSystemSimulator from './CpuBusSystemSimulator';
+import BusStandardsAndPortsLab from './BusStandardsAndPortsLab';
+import CpuSpeedMetricsLab from './CpuSpeedMetricsLab';
 import RiscVsCiscComparator from './RiscVsCiscComparator';
 import MemoryUnitsLadderSimulator from './MemoryUnitsLadderSimulator';
+import RamVsRomDeepDiveLab from './RamVsRomDeepDiveLab';
+import CacheAndRegistersLab from './CacheAndRegistersLab';
 import CpuMemoryCycleSimulator from './CpuMemoryCycleSimulator';
 import KeyboardInterruptSimulator from './KeyboardInterruptSimulator';
+import MouseAndPointingLab from './MouseAndPointingLab';
+import OpticalRecognitionLab from './OpticalRecognitionLab';
+import SpeechAndMultimediaLab from './SpeechAndMultimediaLab';
+import HardVsSoftCopyLab from './HardVsSoftCopyLab';
 import PrintSpoolerSimulator from './PrintSpoolerSimulator';
 import DisplayTechComparator from './DisplayTechComparator';
+import AudioOutputDacLab from './AudioOutputDacLab';
+import OsCoreAndLineageLab from './OsCoreAndLineageLab';
 import OsSchedulerAndDefragSimulator from './OsSchedulerAndDefragSimulator';
 
 // Interactive Simulators for Module 7 (Internet & WWW)
@@ -111,19 +122,67 @@ const SIMULATOR_REGISTRY = {
   ),
   'lesson6-suite': () => <GuiVsCliInteractiveConsole />,
   'lesson7-suite': () => <ElectricalVsElectronicComparator />,
+  'module1-revision-quiz': ({ lesson, onLessonCompleted }) => (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-black text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
+          <Award className="w-5 h-5 text-amber-500" />
+          <span>Module 1 Foundations Assessment &amp; Drills</span>
+        </h2>
+        <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400">
+          Module 1 Checkpoint
+        </span>
+      </div>
+      <ComputerBasicsQuiz
+        scope="module1"
+        onComplete={() => {
+          if (onLessonCompleted) onLessonCompleted(lesson.id);
+        }}
+      />
+    </div>
+  ),
+  'lesson9-suite': ({ lang }) => <CpuInternalsLab lang={lang} />,
   'lesson10-suite': ({ lang }) => <RiscVsCiscComparator lang={lang} />,
   'lesson11-suite': ({ lang }) => <CpuBusSystemSimulator lang={lang} />,
+  'lesson12-suite': ({ lang }) => <BusStandardsAndPortsLab lang={lang} />,
+  'lesson13-suite': ({ lang }) => <CpuSpeedMetricsLab lang={lang} />,
   'lesson14-suite': ({ lang }) => <MemoryUnitsLadderSimulator lang={lang} />,
+  'lesson15-suite': () => <MemoryHierarchyVisualizer />,
+  'lesson16-suite': ({ lang }) => <RamVsRomDeepDiveLab lang={lang} />,
+  'lesson17-suite': ({ lang }) => <CacheAndRegistersLab lang={lang} />,
   'lesson18-suite': ({ lang }) => <CpuMemoryCycleSimulator lang={lang} />,
   'lesson19-suite': ({ lang }) => <KeyboardInterruptSimulator lang={lang} />,
+  'lesson20-suite': ({ lang }) => <MouseAndPointingLab lang={lang} />,
+  'lesson21-suite': ({ lang }) => <OpticalRecognitionLab lang={lang} />,
+  'lesson22-suite': ({ lang }) => <SpeechAndMultimediaLab lang={lang} />,
+  'lesson23-suite': ({ lang }) => <HardVsSoftCopyLab lang={lang} />,
   'lesson24-suite': ({ lang }) => <PrintSpoolerSimulator lang={lang} />,
   'lesson25-suite': ({ lang }) => <DisplayTechComparator lang={lang} />,
-  'lesson28-suite': ({ lang }) => <OsSchedulerAndDefragSimulator lang={lang} />,
-  'lesson31-suite': ({ lang }) => <OsSchedulerAndDefragSimulator lang={lang} />,
-  'module7-internet-web': ({ lang }) => <InternetVsWebTopologySimulator lang={lang} />,
-  'module7-tcpip-dns': ({ lang }) => <TcpIpAndDnsSimulator lang={lang} />,
+  'lesson26-suite': ({ lang }) => <AudioOutputDacLab lang={lang} />,
+  'lesson27-suite': ({ lang }) => <OsCoreAndLineageLab lang={lang} initialTab="roles" />,
+  'lesson28-suite': ({ lang }) => <OsSchedulerAndDefragSimulator lang={lang} initialTab="scheduling" />,
+  'lesson29-suite': ({ lang }) => <OsCoreAndLineageLab lang={lang} initialTab="lineage" />,
+  'lesson30-suite': ({ lang }) => <OsCoreAndLineageLab lang={lang} initialTab="kernel" />,
+  'lesson31-suite': ({ lang }) => <OsSchedulerAndDefragSimulator lang={lang} initialTab="defrag" />,
+  'module7-internet-web': ({ lang, lesson }) => (
+    <InternetVsWebTopologySimulator
+      lang={lang}
+      initialTab={lesson.id === 'cb-world-wide-web-vs-internet' ? 'highway' : 'arpanet'}
+    />
+  ),
+  'module7-tcpip-dns': ({ lang, lesson }) => (
+    <TcpIpAndDnsSimulator
+      lang={lang}
+      initialTab={lesson.id === 'cb-protocols-tcpip-and-ip-addresses' ? 'tcpip' : 'dns'}
+    />
+  ),
   'module7-website-journey': ({ lang }) => <WebsiteJourneySimulator lang={lang} />,
-  'module7-files-workflow': ({ lang }) => <WebFileAndWorkflowSimulator lang={lang} />,
+  'module7-files-workflow': ({ lang, lesson }) => (
+    <WebFileAndWorkflowSimulator
+      lang={lang}
+      initialTab={lesson.id === 'cb-how-websites-work-http-workflow' ? 'workflow' : 'files'}
+    />
+  ),
   'module7-quiz': ({ lesson, onLessonCompleted }) => (
     <InternetWebQuiz
       onComplete={() => {
@@ -313,7 +372,7 @@ export const LessonContent = ({
             const renderSim = SIMULATOR_REGISTRY[simKey];
             if (!renderSim) return null;
             return (
-              <React.Fragment key={simKey}>
+              <React.Fragment key={`${lesson.id}-${simKey}`}>
                 {renderSim({ lang, lesson, onLessonCompleted })}
               </React.Fragment>
             );

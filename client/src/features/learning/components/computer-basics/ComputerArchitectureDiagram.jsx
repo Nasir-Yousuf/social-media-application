@@ -4,12 +4,12 @@ import {
   Sparkles,
   Cpu,
   Zap,
-  HelpCircle,
   Play,
   RotateCcw,
   CheckCircle2,
   ArrowRight,
-  Monitor,
+  Info,
+  X,
 } from 'lucide-react';
 import DataFlowConnection from './DataFlowConnection';
 import ComputerDiagramNode from './ComputerDiagramNode';

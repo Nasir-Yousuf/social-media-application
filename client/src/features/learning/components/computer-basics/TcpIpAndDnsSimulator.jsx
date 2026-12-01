@@ -101,8 +101,8 @@ const DNS_STEPS = [
   },
 ];
 
-export const TcpIpAndDnsSimulator = ({ lang = 'both' }) => {
-  const [activeTab, setActiveTab] = useState('dns'); // 'tcpip' | 'dns'
+export const TcpIpAndDnsSimulator = ({ lang = 'both', initialTab = 'dns' }) => {
+  const [activeTab, setActiveTab] = useState(initialTab); // 'tcpip' | 'dns'
 
   // TAB 1: TCP/IP Packet Splitter & IPv4 Validator
   const [message, setMessage] = useState('HELLO WEB-101!');

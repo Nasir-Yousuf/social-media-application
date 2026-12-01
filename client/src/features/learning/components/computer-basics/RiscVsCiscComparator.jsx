@@ -1,13 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Zap,
   Play,
   RotateCcw,
   CheckCircle2,
-  Clock,
-  Flame,
-  BatteryCharging,
-  Cpu,
   Layers,
 } from 'lucide-react';
 
@@ -16,7 +11,6 @@ export const RiscVsCiscComparator = ({ lang = 'both' }) => {
   const [riscCycle, setRiscCycle] = useState(0);
   const [ciscCycle, setCiscCycle] = useState(0);
   const [riscCompleted, setRiscCompleted] = useState(false);
-  const [ciscCompleted, setCiscCompleted] = useState(false);
 
   // RISC has 4 simple, uniform single-cycle instructions
   const RISC_STEPS = [
@@ -39,38 +33,27 @@ export const RiscVsCiscComparator = ({ lang = 'both' }) => {
   useEffect(() => {
     let timer;
     if (isRacing) {
+      let r = 0;
+      let c = 0;
       timer = setInterval(() => {
-        setRiscCycle((prev) => {
-          if (prev >= 4) {
-            setRiscCompleted(true);
-            return 4;
-          }
-          return prev + 1;
-        });
-
-        setCiscCycle((prev) => {
-          if (prev >= 6) {
-            setCiscCompleted(true);
-            return 6;
-          }
-          return prev + 1;
-        });
+        r = Math.min(4, r + 1);
+        c = Math.min(6, c + 1);
+        setRiscCycle(r);
+        setCiscCycle(c);
+        if (r >= 4) setRiscCompleted(true);
+        if (c >= 6) {
+          setIsRacing(false);
+          clearInterval(timer);
+        }
       }, 550);
     }
     return () => clearInterval(timer);
   }, [isRacing]);
 
-  useEffect(() => {
-    if (riscCompleted && ciscCompleted) {
-      setIsRacing(false);
-    }
-  }, [riscCompleted, ciscCompleted]);
-
   const handleStartRace = () => {
     setRiscCycle(0);
     setCiscCycle(0);
     setRiscCompleted(false);
-    setCiscCompleted(false);
     setIsRacing(true);
   };
 
@@ -79,7 +62,6 @@ export const RiscVsCiscComparator = ({ lang = 'both' }) => {
     setRiscCycle(0);
     setCiscCycle(0);
     setRiscCompleted(false);
-    setCiscCompleted(false);
   };
 
   return (

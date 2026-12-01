@@ -40,8 +40,8 @@ const DEV_WORKFLOW = [
   { stage: 8, name: 'Maintenance ↺', tools: 'Bug Fixes, Updates, Monitoring, Features', desc: 'Continuously monitor performance, patch security holes, and add new features in an ongoing loop!' },
 ];
 
-export const WebFileAndWorkflowSimulator = ({ lang = 'both' }) => {
-  const [activeTab, setActiveTab] = useState('files'); // 'files' | 'workflow'
+export const WebFileAndWorkflowSimulator = ({ lang = 'both', initialTab = 'files' }) => {
+  const [activeTab, setActiveTab] = useState(initialTab); // 'files' | 'workflow'
 
   // TAB 1: Browser Layer Toggle + SVG vs Raster Zoom + File Filter
   const [enableCss, setEnableCss] = useState(true);

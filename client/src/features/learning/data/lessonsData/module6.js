@@ -77,7 +77,7 @@ export const MODULE_6_LESSONS = [
 ৮. **নিরাপত্তা ও অথেনটিকেশন (Security):** পাসওয়ার্ড যাচাই করে এবং সিস্টেমের সংবেদনশীল ফাইলকে সুরক্ষিত রাখে।`,
       },
     ],
-    interactiveType: 'lesson6-suite',
+    interactiveType: 'lesson27-suite',
   },
 
   // ========================================================
@@ -251,7 +251,7 @@ Imagine a busy burger restaurant drive-through:
    - আধুনিক ম্যাক ওএস শক্তিশালী ইউনিক্স ভিত্তির ওপর প্রতিষ্ঠিত এবং এর আকর্ষণীয় ইন্টারফেসের জন্য গ্রাফিক্স ডিজাইনার ও ডেভেলপারদের পছন্দের শীর্ষে।`,
       },
     ],
-    interactiveType: 'lesson6-suite',
+    interactiveType: 'lesson29-suite',
   },
 
   // ========================================================
@@ -315,7 +315,7 @@ To solve this, OS architects divided software into two categories:
    - কাজ শেষ হওয়ামাত্রই অপারেটিং সিস্টেম একে মেমোরি থেকে মুছে দিয়ে র‍্যামকে আবার খালি করে দেয়!`,
       },
     ],
-    interactiveType: 'lesson6-suite',
+    interactiveType: 'lesson30-suite',
   },
 
   // ========================================================

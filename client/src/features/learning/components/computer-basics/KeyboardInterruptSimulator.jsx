@@ -1,13 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Keyboard,
   Cpu,
   Zap,
-  Activity,
   RotateCcw,
   Sparkles,
   Terminal,
-  Layers,
 } from 'lucide-react';
 
 const SCAN_CODES = {
@@ -18,6 +16,7 @@ const SCAN_CODES = {
   E: { scan: '0x12', ascii: 69, char: 'E' },
   K: { scan: '0x25', ascii: 75, char: 'K' },
   M: { scan: '0x32', ascii: 77, char: 'M' },
+  S: { scan: '0x1F', ascii: 83, char: 'S' },
   W: { scan: '0x11', ascii: 87, char: 'W' },
   SPACE: { scan: '0x39', ascii: 32, char: ' ' },
   ENTER: { scan: '0x1C', ascii: 13, char: '\n' },
@@ -28,6 +27,13 @@ export const KeyboardInterruptSimulator = ({ lang = 'both' }) => {
   const [activeKey, setActiveKey] = useState(null);
   const [buffer, setBuffer] = useState(['0x1E', '0x12', '0x26', '0x26', '0x18']); // Scan codes
   const [irqActive, setIrqActive] = useState(false);
+  const pulseTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+    };
+  }, []);
   const [lastEvent, setLastEvent] = useState({
     key: 'O',
     scan: '0x18',
@@ -36,9 +42,10 @@ export const KeyboardInterruptSimulator = ({ lang = 'both' }) => {
   });
 
   const handleKeyPress = (keyName) => {
+    const code = keyName.charCodeAt(0) || 63;
     const info = SCAN_CODES[keyName] || {
-      scan: '0x' + Math.floor(Math.random() * 80).toString(16).toUpperCase(),
-      ascii: keyName.charCodeAt(0) || 63,
+      scan: '0x' + (code % 80).toString(16).toUpperCase().padStart(2, '0'),
+      ascii: code,
       char: keyName,
     };
 
@@ -64,7 +71,8 @@ export const KeyboardInterruptSimulator = ({ lang = 'both' }) => {
     }
 
     // Reset pulse
-    setTimeout(() => {
+    if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+    pulseTimerRef.current = setTimeout(() => {
       setIrqActive(false);
       setActiveKey(null);
     }, 450);
@@ -232,7 +240,7 @@ export const KeyboardInterruptSimulator = ({ lang = 'both' }) => {
           <span>Why is this called an "Interrupt"? (The Teacher Analogy)</span>
         </div>
         <p className="text-neutral-700 dark:text-neutral-300 leading-relaxed">
-          The CPU is doing billions of math operations every second. It doesn't waste time checking if you pressed a key! Instead, when you press a key, the keyboard controller raises its hand (**Interrupt Request - IRQ 1**) like a student in a classroom. The CPU pauses for a microsecond, grabs the letter, and immediately goes back to its math!
+          The CPU is doing billions of math operations every second. It doesn't waste time checking if you pressed a key! Instead, when you press a key, the keyboard controller raises its hand (<strong>Interrupt Request - IRQ 1</strong>) like a student in a classroom. The CPU pauses for a microsecond, grabs the letter, and immediately goes back to its math!
         </p>
       </div>
     </div>

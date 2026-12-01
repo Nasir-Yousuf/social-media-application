@@ -1,13 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import {
   Printer,
-  FileText,
   Cpu,
-  Layers,
   RotateCcw,
   Play,
-  CheckCircle2,
-  AlertTriangle,
   Sparkles,
   HardDrive,
 } from 'lucide-react';
@@ -122,8 +118,8 @@ export const PrintSpoolerSimulator = ({ lang = 'both' }) => {
         <div
           className={`md:col-span-4 rounded-2xl p-5 border-2 transition-all space-y-3 ${
             cpuBlocked
-              ? 'bg-rose-950/20 border-rose-500/80 text-rose-200'
-              : 'bg-teal-950/20 border-teal-500/60 text-teal-200'
+              ? 'bg-rose-50/90 dark:bg-rose-950/30 border-rose-500/80 text-rose-900 dark:text-rose-200'
+              : 'bg-teal-50/90 dark:bg-teal-950/30 border-teal-500/60 text-teal-900 dark:text-teal-200'
           }`}
         >
           <div className="flex items-center justify-between">
@@ -171,7 +167,7 @@ export const PrintSpoolerSimulator = ({ lang = 'both' }) => {
                   Queue is empty. Click Print!
                 </div>
               ) : (
-                spoolQueue.map((doc, dIdx) => (
+                spoolQueue.map((doc) => (
                   <div
                     key={doc.id}
                     className="p-2 rounded-lg bg-sky-950/40 border border-sky-500/30 text-xs font-mono flex items-center justify-between"
@@ -201,7 +197,7 @@ export const PrintSpoolerSimulator = ({ lang = 'both' }) => {
           </div>
 
           <div className="text-xs font-mono p-2 rounded-lg bg-black/40 text-emerald-400 border border-neutral-800">
-            {isPrinting ? 'Printing page...' : 'Ready for paper'}
+            {isPrinting ? `Printing page... (${printedCount} done)` : `Ready (${printedCount} printed)`}
           </div>
         </div>
       </div>
@@ -213,7 +209,7 @@ export const PrintSpoolerSimulator = ({ lang = 'both' }) => {
           <span>The Waiter & Kitchen Tray Analogy / সহজ উপমা</span>
         </div>
         <p className="text-neutral-700 dark:text-neutral-300 leading-relaxed">
-          Imagine a superfast restaurant chef (the CPU). If the chef has to personally walk over to the customer's table, sit down, and feed them each spoonful slowly (Without Spooling), the entire restaurant stops! With **Spooling**, the chef puts all the cooked plates onto a warming tray (**Spool Buffer**). The waiter delivers them slowly, while the chef immediately starts cooking the next delicious dish!
+          Imagine a superfast restaurant chef (the CPU). If the chef has to personally walk over to the customer's table, sit down, and feed them each spoonful slowly (Without Spooling), the entire restaurant stops! With <strong>Spooling</strong>, the chef puts all the cooked plates onto a warming tray (<strong>Spool Buffer</strong>). The waiter delivers them slowly, while the chef immediately starts cooking the next delicious dish!
         </p>
       </div>
     </div>

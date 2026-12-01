@@ -79,7 +79,7 @@ export const MODULE_5_LESSONS = [
 - **হেডসেট (Headset):** এতে একই সাথে মাইক্রোফোন (অডিও ইনপুট) এবং দুই কানের স্পিকার (অডিও আউটপুট) যুক্ত থাকে।`,
       },
     ],
-    interactiveType: 'lesson1-suite',
+    interactiveType: 'lesson23-suite',
   },
 
   // ========================================================
@@ -238,7 +238,7 @@ export const MODULE_5_LESSONS = [
         bodyEn: `When evaluating any computer monitor, check these 3 specifications:
 
 1. **Resolution (Pixel Density):**
-   - The sharpness of an image, expressed as **Horizontal × Vertical pixels** (e.g., $1920 \times 1080$ Full HD, $3840 \times 2160$ 4K).
+   - The sharpness of an image, expressed as **Horizontal × Vertical pixels** (e.g., **1920 × 1080** Full HD, **3840 × 2160** 4K).
    - Higher resolution means smaller individual pixels, allowing more windows on screen and eliminating jagged edges!
 
 2. **Refresh Rate (Flicker Prevention):**
@@ -248,7 +248,7 @@ export const MODULE_5_LESSONS = [
 
 3. **Dot Pitch (Pixel Sharpness):**
    - The distance in millimeters between like-colored phosphor dots of adjacent pixels (e.g., from Red dot to adjacent Red dot).
-   - **The Golden Rule:** The smaller the dot pitch, the crisper the image! A dot pitch of **$\le 0.28\text{ mm}$** is recommended for sharp, readable text.`,
+   - **The Golden Rule:** The smaller the dot pitch, the crisper the image! A dot pitch of **≤ 0.28 mm** is recommended for sharp, readable text.`,
         bodyBn: `যেকোনো মনিটর কেনার আগে ৩টি বিষয় যাচাই করা আবশ্যক:
 
 ১. **রেজোলিউশন (Resolution - পিক্সেলের সংখ্যা):**
@@ -337,6 +337,6 @@ export const MODULE_5_LESSONS = [
 - **হেডসেট (Headset):** পেশাদারদের প্রিয় হাইব্রিড যন্ত্র! এতে ভালো মানের হেডফোনের সাথে একটি পরিষ্কার **নয়েজ-ক্যানসেলিং মাইক্রোফোন** যুক্ত থাকে। জুম মিটিং, অনলাইন ক্লাস ও বন্ধুদের সাথে গেম খেলার সময় কথা বলার জন্য এটি আদর্শ!`,
       },
     ],
-    interactiveType: 'lesson1-suite',
+    interactiveType: 'lesson26-suite',
   },
 ];

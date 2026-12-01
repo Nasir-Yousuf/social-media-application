@@ -7,6 +7,7 @@ import {
 
 export const ComputerBasicsQuiz = ({
   onComplete,
+  scope = 'all',
 }) => {
   // Active Tab: 'mcq' | 'sort' | 'shortAnswer'
   const [activeTab, setActiveTab] = useState('mcq');
@@ -21,7 +22,7 @@ export const ComputerBasicsQuiz = ({
   const [hwSwSorting, setHwSwSorting] = useState({});
   const [ioSorting, setIoSorting] = useState({});
 
-  const MCQS = [
+  const ALL_MCQS = [
     {
       id: 'q1',
       question: 'Where does the English word "computer" originate from, and what was its original historical meaning?',
@@ -163,7 +164,7 @@ export const ComputerBasicsQuiz = ({
       ],
       correctIndex: 1,
       explanation:
-        'Correct! Computer memory units follow binary powers of 2 ($2^{10} = 1024$). Therefore, $1\\text{ KB} = 1024\\text{ B}$, $1\\text{ MB} = 1024\\text{ KB}$, $1\\text{ GB} = 1024\\text{ MB}$, $1\\text{ TB} = 1024\\text{ GB}$, and $1\\text{ PB} = 1024\\text{ TB}$.',
+        'Correct! Computer memory units follow binary powers of 2 (2¹⁰ = 1024). Therefore, 1 KB = 1024 B, 1 MB = 1024 KB, 1 GB = 1024 MB, 1 TB = 1024 GB, and 1 PB = 1024 TB.',
     },
     {
       id: 'q12',
@@ -253,7 +254,7 @@ export const ComputerBasicsQuiz = ({
   ];
 
   // Short answer model questions
-  const SHORT_QUESTIONS = [
+  const ALL_SHORT_QUESTIONS = [
     {
       id: 'sq1',
       question: 'Define a Computer and list its four basic working stages (the IPO cycle).',
@@ -297,6 +298,9 @@ export const ComputerBasicsQuiz = ({
       examPoints: ['CUI: Text prompt, requires memorized commands, very low hardware overhead', 'GUI: WIMP (Windows, Icons, Menus, Pointer), intuitive, higher memory/CPU requirements', 'Multitasking: GUI offers visual side-by-side app switching; CUI typically ran single-tasking in early PCs'],
     },
   ];
+
+  const MCQS = scope === 'module1' ? ALL_MCQS.slice(0, 8) : ALL_MCQS;
+  const SHORT_QUESTIONS = scope === 'module1' ? ALL_SHORT_QUESTIONS.slice(0, 3) : ALL_SHORT_QUESTIONS;
 
   const handleSelectAnswer = (qId, optionIdx) => {
     setSelectedAnswers((prev) => ({
@@ -467,11 +471,17 @@ export const ComputerBasicsQuiz = ({
                 <Award className="w-6 h-6" />
               </div>
               <h3 className="text-base font-black text-neutral-900 dark:text-neutral-100">
-                {isPassing ? 'Exam Preparation Drill Passed!' : 'Good Effort! Review & Try Again'}
+                {isPassing
+                  ? scope === 'module1'
+                    ? 'Module 1 Foundations Checkpoint Passed!'
+                    : 'Modules 1–6 Hardware & OS Mastery Passed!'
+                  : 'Good Effort! Review & Try Again'}
               </h3>
               <p className="text-xs text-neutral-600 dark:text-neutral-300 max-w-md mx-auto">
                 {isPassing
-                  ? `Outstanding! You answered ${score} out of ${MCQS.length} correctly. You have completed the Computer Basics learning curriculum!`
+                  ? scope === 'module1'
+                    ? `Outstanding! You answered ${score} out of ${MCQS.length} correctly. You are ready for Module 2: CPU Architecture!`
+                    : `Outstanding! You answered ${score} out of ${MCQS.length} correctly across Modules 1–6!`
                   : `You scored ${score} out of ${MCQS.length}. Review the explanations above to achieve full mastery.`}
               </p>
 
@@ -481,7 +491,7 @@ export const ComputerBasicsQuiz = ({
                   onClick={onComplete}
                   className="px-6 py-2.5 rounded-xl bg-sky-500 text-white font-bold text-xs hover:bg-sky-600 transition-colors shadow-sm shadow-sky-500/20 cursor-pointer"
                 >
-                  Mark Course Completed (+25 XP)
+                  {scope === 'module1' ? 'Mark Module 1 Review Completed (+25 XP)' : 'Mark Capstone Exam Completed (+25 XP)'}
                 </button>
               )}
             </div>

@@ -93,7 +93,7 @@ export const MODULE_2_LESSONS = [
 - **আধুনিক রূপ:** আশির দশকে আলাদা সকেটে কো-প্রসেসর চিপ লাগাতে হতো। আজকের আধুনিক প্রসেসরে শক্তিশালী এফপিইউ (FPU) ও জিপিইউ **সরাসরি মূল সিলিকন চিপের ভেতরেই বিল্ট-ইন থাকে**!`,
       },
     ],
-    interactiveType: 'lesson2-suite',
+    interactiveType: 'lesson9-suite',
   },
 
   // ========================================================
@@ -232,7 +232,7 @@ Think of a busy delivery highway with 3 dedicated lanes:
    - Only flows **ONE WAY** (From CPU outwards to RAM and Peripherals).
    - Tells the system: *"Hey! Open mailbox number #0x4F2A!"*
    - It carries **NO DATA**, only postal coordinates.
-   - **The Golden Math Rule:** A 16-bit address bus can address $2^{16} = 65,536$ unique locations (**64 KB**). A 32-bit bus addresses $2^{32} = 4,294,967,296$ bytes (**4 GB**). A modern 64-bit bus can address $2^{64}$ bytes (**16 Exabytes**)!
+   - **The Golden Math Rule:** A 16-bit address bus can address 2¹⁶ = 65,536 unique locations (**64 KB**). A 32-bit bus addresses 2³² = 4,294,967,296 bytes (**4 GB**). A modern 64-bit bus can address 2⁶⁴ bytes (**16 Exabytes**)!
 
 2. **Lane 2: The Data Bus (Bidirectional):**
    - Flows **BOTH WAYS** (CPU ↔ RAM ↔ Storage).
@@ -266,9 +266,9 @@ Think of a busy delivery highway with 3 dedicated lanes:
         bodyEn: `Have you ever wondered why old Windows XP 32-bit computers could only use **4 GB of RAM**, even if you plugged in an 8 GB stick?
 Here is the mathematical secret:
 - With a 32-bit Address Bus, the CPU has 32 physical pins to output electrical 0s and 1s.
-- Total unique binary combinations = $2^{32} = 4,294,967,296$ addresses.
+- Total unique binary combinations = 2³² = 4,294,967,296 addresses.
 - Since each address holds 1 Byte, the maximum memory the CPU could physically point to was **4,294,967,296 Bytes = 4 Gigabytes**! Any extra RAM was completely invisible!
-- Modern **64-bit CPUs** have $2^{64}$ combinations, allowing them to support millions of gigabytes of RAM seamlessly!`,
+- Modern **64-bit CPUs** have 2⁶⁴ combinations, allowing them to support millions of gigabytes of RAM seamlessly!`,
         bodyBn: `আপনি কি কখনো ভেবে দেখেছেন পুরনো ৩২-বিট উইন্ডোজে ৮ জিবি র‍্যাম লাগালেও কেন মাত্র **৪ জিবি** দেখাত?
 এর পেছনে রয়েছে চমৎকার গাণিতিক ব্যাখ্যা:
 - ৩২-বিট এড্রেস বাসে সিপিইউ-র ৩২টি পিন থাকে ০ বা ১ সিগন্যাল পাঠানোর জন্য।
@@ -376,7 +376,7 @@ Then came **Universal Serial Bus (USB)**:
 - **বিশেষায়িত পোর্ট:** **SCSI** (সার্ভার ডিস্কের জন্য), **FireWire (IEEE 1394)** (ডিজিটাল ভিডিও ক্যামেরার জন্য), এবং সর্বাধুনিক **USB Type-C**!`,
       },
     ],
-    interactiveType: 'lesson11-suite',
+    interactiveType: 'lesson12-suite',
   },
 
   // ========================================================
@@ -418,18 +418,18 @@ Then came **Universal Serial Bus (USB)**:
 
 | Unit of Time | Fraction of a Second | Scientific Notation | Real-World Context |
 | :--- | :--- | :--- | :--- |
-| **Millisecond (ms)** | 1 thousandth of a second | $10^{-3}$ s | Hard drive mechanical head seeking a sector (~8 ms) |
-| **Microsecond (µs)** | 1 millionth of a second | $10^{-6}$ s | Fast NVMe SSD read access latency (~10–30 µs) |
-| **Nanosecond (ns)** | 1 billionth of a second | $10^{-9}$ s | Modern DDR5 RAM read cycle (~15 ns); CPU Cache L1 (~0.8 ns) |
-| **Picosecond (ps)** | 1 trillionth of a second | $10^{-12}$ s | High-frequency laser pulses; microscopic transistor gate switching |`,
+| **Millisecond (ms)** | 1 thousandth of a second | 10⁻³ s | Hard drive mechanical head seeking a sector (~8 ms) |
+| **Microsecond (µs)** | 1 millionth of a second | 10⁻⁶ s | Fast NVMe SSD read access latency (~10–30 µs) |
+| **Nanosecond (ns)** | 1 billionth of a second | 10⁻⁹ s | Modern DDR5 RAM read cycle (~15 ns); CPU Cache L1 (~0.8 ns) |
+| **Picosecond (ps)** | 1 trillionth of a second | 10⁻¹² s | High-frequency laser pulses; microscopic transistor gate switching |`,
         bodyBn: `মানুষ চোখের একটি পলক ফেলতে প্রায় **৩০০ মিলি-সেকেন্ড** সময় নেয়। এই একটি পলকের মধ্যে প্রসেসর কী পরিমাণ সময় অতিক্রম করে দেখুন:
 
 | সময়ের একক | সেকেন্ডের ভগ্নাংশ | বৈজ্ঞানিক রূপ | বাস্তব কম্পিউটিং প্রেক্ষাপট |
 | :--- | :--- | :--- | :--- |
-| **মিলি-সেকেন্ড (ms)** | ১ সেকেন্ডের ১ হাজার ভাগের ১ ভাগ | $১০^{-৩}$ সেকেন্ড | মেকানিক্যাল হার্ডডিস্কের হেড মুভমেন্ট (~৮ মিলি-সেকেন্ড) |
-| **মাইক্রো-সেকেন্ড (µs)** | ১ সেকেন্ডের ১০ লক্ষ ভাগের ১ ভাগ | $১০^{-৬}$ সেকেন্ড | দ্রুতগতির NVMe এসএসডি থেকে ডাটা পড়া (~১০-৩০ মাইক্রো-সেকেন্ড) |
-| **ন্যানো-সেকেন্ড (ns)** | ১ সেকেন্ডের ১০০ কোটি ভাগের ১ ভাগ | $১০^{-৯}$ সেকেন্ড | আধুনিক DDR5 র‍্যামের রেসপন্স (~১৫ ন্যানো-সেকেন্ড); ক্যাশ মেমোরি (~০.৮ ন্যানো-সেকেন্ড) |
-| **পিকো-সেকেন্ড (ps)** | ১ সেকেন্ডের ১ লক্ষ কোটি ভাগের ১ ভাগ | $১০^{-১২}$ সেকেন্ড | আধুনিক প্রসেসরে ট্রানজিস্টরের অন-অফ সুইচিং সময় |`,
+| **মিলি-সেকেন্ড (ms)** | ১ সেকেন্ডের ১ হাজার ভাগের ১ ভাগ | ১০⁻³ সেকেন্ড | মেকানিক্যাল হার্ডডিস্কের হেড মুভমেন্ট (~৮ মিলি-সেকেন্ড) |
+| **মাইক্রো-সেকেন্ড (µs)** | ১ সেকেন্ডের ১০ লক্ষ ভাগের ১ ভাগ | ১০⁻⁶ সেকেন্ড | দ্রুতগতির NVMe এসএসডি থেকে ডাটা পড়া (~১০-৩০ মাইক্রো-সেকেন্ড) |
+| **ন্যানো-সেকেন্ড (ns)** | ১ সেকেন্ডের ১০০ কোটি ভাগের ১ ভাগ | ১০⁻⁹ সেকেন্ড | আধুনিক DDR5 র‍্যামের রেসপন্স (~১৫ ন্যানো-সেকেন্ড); ক্যাশ মেমোরি (~০.৮ ন্যানো-সেকেন্ড) |
+| **পিকো-সেকেন্ড (ps)** | ১ সেকেন্ডের ১ লক্ষ কোটি ভাগের ১ ভাগ | ১০⁻¹² সেকেন্ড | আধুনিক প্রসেসরে ট্রানজিস্টরের অন-অফ সুইচিং সময় |`,
       },
       {
         heading: 'MIPS vs. FLOPS: Everyday Instructions vs. Scientific Muscle',
@@ -441,14 +441,14 @@ Then came **Universal Serial Bus (USB)**:
 - **FLOPS (Floating-Point Operations Per Second):**
   - Measures pure mathematical muscle handling decimal numbers with exponents (e.g., \`3.14159 × 10^{-8}\`).
   - Essential for 3D physics engines (Ray Tracing in Unreal Engine 5), weather prediction simulations, rocket orbital trajectories, and training Generative AI neural networks!
-  - **Scale:** MegaFLOPS ($10^6$) → GigaFLOPS ($10^9$) → TeraFLOPS ($10^{12}$) → PetaFLOPS ($10^{15}$) → ExaFLOPS ($10^{18}$)!`,
+  - **Scale:** MegaFLOPS (10⁶) → GigaFLOPS (10⁹) → TeraFLOPS (10¹²) → PetaFLOPS (10¹⁵) → ExaFLOPS (10¹⁸)!`,
         bodyBn: `কম্পিউটার বিজ্ঞানীরা কীভাবে প্রসেসরের গতি মূল্যায়ন করেন?
 - **MIPS (প্রতি সেকেন্ডে ১০ লক্ষ নির্দেশ):**
   - এটি সাধারণ প্রোগ্রাম নির্বাহের হার মাপে। আজকের প্রসেসরগুলো প্রতি সেকেন্ডে শত শত কোটি নির্দেশ বা **BIPS (Billion Instructions)** সম্পন্ন করে!
 - **FLOPS (Floating-Point Operations Per Second):**
   - এটি জটিল দশমিক ও বৈজ্ঞানিক হিসাব করার ক্ষমতা নির্দেশ করে।
   - থ্রিডি গেমিং (রে-ট্রেসিং), আবহাওয়ার পূর্বাভাস, মহাকাশ গবেষণা এবং এআই (AI) মডেল প্রশিক্ষণে ফ্লপস (FLOPS) সবচেয়ে গুরুত্বপূর্ণ একক!
-  - **স্কেল:** মেগাফ্লপস ($১০^৬$) → গিগাফলপস ($১০^৯$) → টেরাফলপস ($১০^{১২}$) → পেটাফলপস ($১০^{১৫}$) → এক্সাফ্লপস ($১০^{১৮}$)!`,
+  - **স্কেল:** মেগাফ্লপস (১০⁶) → গিগাফলপস (১০⁹) → টেরাফলপস (১০¹²) → পেটাফলপস (১০¹⁵) → এক্সাফ্লপস (১০¹⁸)!`,
       },
       {
         heading: 'The 7 Golden Factors Governing Processing Speed',
@@ -471,6 +471,6 @@ Then came **Universal Serial Bus (USB)**:
 ৭. **কো-প্রসেসরের উপস্থিতি (Coprocessor):** বিল্ট-ইন ম্যাথ কো-প্রসেসর ও জিপিইউ গ্রাফিক্স ও জটিল হিসাবের গতি বাড়ায়।`,
       },
     ],
-    interactiveType: 'lesson10-suite',
+    interactiveType: 'lesson13-suite',
   },
 ];

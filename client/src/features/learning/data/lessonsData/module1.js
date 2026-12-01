@@ -633,6 +633,6 @@ Test your foundational knowledge below before unlocking the CPU brain in Lesson 
 নিচের কুইজে অংশ নিয়ে আপনার প্রস্তুতি যাচাই করুন এবং লেসন ৯-এ সিপিইউ-র অভ্যন্তরীণ জগতে প্রবেশ করুন!`,
       },
     ],
-    interactiveType: 'comprehensive-quiz-and-drills',
+    interactiveType: 'module1-revision-quiz',
   },
 ];

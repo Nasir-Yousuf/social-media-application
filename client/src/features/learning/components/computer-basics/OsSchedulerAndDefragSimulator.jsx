@@ -1,25 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
-  Cpu,
-  Layers,
   RotateCcw,
   Play,
   HardDrive,
   Activity,
-  CheckCircle2,
-  Clock,
-  Sparkles,
 } from 'lucide-react';
 
-export const OsSchedulerAndDefragSimulator = ({ lang = 'both' }) => {
-  const [activeTab, setActiveTab] = useState('scheduling'); // 'scheduling' | 'defrag'
+export const OsSchedulerAndDefragSimulator = ({ lang = 'both', initialTab = 'scheduling' }) => {
+  const [activeTab, setActiveTab] = useState(initialTab); // 'scheduling' | 'defrag'
 
   // ==========================================
   // TAB 1: CPU Round-Robin Scheduling State
   // ==========================================
   const [isRunningScheduler, setIsRunningScheduler] = useState(false);
   const [currentTaskIdx, setCurrentTaskIdx] = useState(0);
-  const [completedCycles, setCompletedCycles] = useState(0);
+  const defragTimerRef = useRef(null);
 
   const TASKS = [
     { name: 'Browser (Chrome)', color: 'border-sky-500 bg-sky-500/10 text-sky-400' },
@@ -31,12 +26,17 @@ export const OsSchedulerAndDefragSimulator = ({ lang = 'both' }) => {
     let schedTimer;
     if (isRunningScheduler) {
       schedTimer = setInterval(() => {
-        setCurrentTaskIdx((prev) => (prev + 1) % TASKS.length);
-        setCompletedCycles((c) => c + 1);
+        setCurrentTaskIdx((prev) => (prev + 1) % 3);
       }, 700);
     }
     return () => clearInterval(schedTimer);
   }, [isRunningScheduler]);
+
+  useEffect(() => {
+    return () => {
+      if (defragTimerRef.current) clearTimeout(defragTimerRef.current);
+    };
+  }, []);
 
   // ==========================================
   // TAB 2: Disk Defragmenter State
@@ -79,7 +79,8 @@ export const OsSchedulerAndDefragSimulator = ({ lang = 'both' }) => {
     setIsDefragging(true);
     setIsDefragDone(false);
 
-    setTimeout(() => {
+    if (defragTimerRef.current) clearTimeout(defragTimerRef.current);
+    defragTimerRef.current = setTimeout(() => {
       setBlocks(DEFRAGMENTED_BLOCKS);
       setIsDefragging(false);
       setIsDefragDone(true);
@@ -87,6 +88,7 @@ export const OsSchedulerAndDefragSimulator = ({ lang = 'both' }) => {
   };
 
   const handleResetDefrag = () => {
+    if (defragTimerRef.current) clearTimeout(defragTimerRef.current);
     setBlocks(FRAGMENTED_BLOCKS);
     setIsDefragging(false);
     setIsDefragDone(false);

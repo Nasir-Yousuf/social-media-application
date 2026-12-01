@@ -30,14 +30,29 @@ const REGISTERED_SIMULATOR_KEYS = new Set([
   'lesson5-suite',
   'lesson6-suite',
   'lesson7-suite',
+  'module1-revision-quiz',
+  'lesson9-suite',
   'lesson10-suite',
   'lesson11-suite',
+  'lesson12-suite',
+  'lesson13-suite',
   'lesson14-suite',
+  'lesson15-suite',
+  'lesson16-suite',
+  'lesson17-suite',
   'lesson18-suite',
   'lesson19-suite',
+  'lesson20-suite',
+  'lesson21-suite',
+  'lesson22-suite',
+  'lesson23-suite',
   'lesson24-suite',
   'lesson25-suite',
+  'lesson26-suite',
+  'lesson27-suite',
   'lesson28-suite',
+  'lesson29-suite',
+  'lesson30-suite',
   'lesson31-suite',
   'comprehensive-quiz-and-drills',
   'module7-internet-web',
@@ -116,7 +131,16 @@ COMPUTER_BASICS_LESSONS.forEach((lesson, idx) => {
   assert.ok(mod, `getComputerBasicsModuleForLesson failed for ${lesson.id}`);
 });
 
-// 3. Ensure Modules 8 through 11 assign distinct interactive simulations per lesson (zero recycled animations!)
+// 3. Ensure Modules 1-6 and Modules 8-11 assign distinct interactive simulations per lesson (zero recycled animations!)
+const mod1To6SimKeys = COMPUTER_BASICS_LESSONS.filter((l) => l.order <= 32).map(
+  (l) => l.interactiveType
+);
+assert.strictEqual(
+  new Set(mod1To6SimKeys).size,
+  mod1To6SimKeys.length,
+  'Each lesson in Modules 1-6 must have its own unique interactive simulator/quiz'
+);
+
 const mod8To11SimKeys = COMPUTER_BASICS_LESSONS.filter((l) => l.order >= 41).map(
   (l) => l.interactiveType
 );

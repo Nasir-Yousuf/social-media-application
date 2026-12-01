@@ -41,8 +41,8 @@ export const MODULE_3_LESSONS = [
 **Why do computers use 1,024 instead of 1,000?**
 - Computers cannot think in base-10 decimals because transistors only have two states: **0 (Off)** and **1 (On)**.
 - Therefore, all computer memory works in **powers of 2**:
-  - $2^1 = 2$, $2^2 = 4$, $2^3 = 8$, $2^4 = 16$, $2^5 = 32$, $2^6 = 64$, $2^7 = 128$, $2^8 = 256$, $2^9 = 512$, $2^{10} = 1024$!
-- $1,024$ is the closest power of 2 to human $1,000$. Computer scientists decided that **1 Kilobyte (KB) = $2^{10} = 1,024\text{ Bytes}$**!`,
+  - \`2¹ = 2\`, \`2² = 4\`, \`2³ = 8\`, \`2⁴ = 16\`, \`2⁵ = 32\`, \`2⁶ = 64\`, \`2⁷ = 128\`, \`2⁸ = 256\`, \`2⁹ = 512\`, \`2¹⁰ = 1024\`!
+- **1,024** is the closest power of 2 to human **1,000**. Computer scientists decided that **1 Kilobyte (KB) = 2¹⁰ = 1,024 Bytes**!`,
         bodyBn: `সাধারণ মানুষের গণিতে "কিলো" মানে ১,০০০ (যেমন ১ কিলোমিটার = ১,০০০ মিটার)।
 **কিন্তু কম্পিউটারে ১ কিলোবাইট কেন ১০০০ বাইট নয়, বরং ১০২৪ বাইট?**
 - কম্পিউটার মানুষের মতো দশমিক পদ্ধতিতে চিন্তা করে না; কম্পিউটারের ট্রানজিস্টরে কেবল দুটি অবস্থা থাকে: **০ (বন্ধ)** এবং **১ (চালু)**।
@@ -60,12 +60,12 @@ export const MODULE_3_LESSONS = [
 | **Bit (b)** | 0 or 1 | Base unit | A single microscopic electrical switch |
 | **Nibble** | 4 Bits | Half byte | Single hexadecimal digit (0 to F) |
 | **Byte (B)** | 8 Bits | 1 Byte | A single typed character: \`"Z"\` |
-| **Kilobyte (KB)** | 1,024 Bytes | $2^{10}$ Bytes | A 1-page typed plain text essay |
-| **Megabyte (MB)** | 1,024 KB | $2^{20}$ Bytes | A 3-minute MP3 song or crisp smartphone photo |
-| **Gigabyte (GB)** | 1,024 MB | $2^{30}$ Bytes | An entire movie or 250 Spotify music tracks |
-| **Terabyte (TB)** | 1,024 GB | $2^{40}$ Bytes | An entire university library of books |
-| **Petabyte (PB)** | 1,024 TB | $2^{50}$ Bytes | 500 million floppy disks or 58 years of HD video |
-| **Exabyte (EB)** | 1,024 PB | $2^{60}$ Bytes | 50% of all words ever spoken by all humans! |`,
+| **Kilobyte (KB)** | 1,024 Bytes | 2¹⁰ Bytes | A 1-page typed plain text essay |
+| **Megabyte (MB)** | 1,024 KB | 2²⁰ Bytes | A 3-minute MP3 song or crisp smartphone photo |
+| **Gigabyte (GB)** | 1,024 MB | 2³⁰ Bytes | An entire movie or 250 Spotify music tracks |
+| **Terabyte (TB)** | 1,024 GB | 2⁴⁰ Bytes | An entire university library of books |
+| **Petabyte (PB)** | 1,024 TB | 2⁵⁰ Bytes | 500 million floppy disks or 58 years of HD video |
+| **Exabyte (EB)** | 1,024 PB | 2⁶⁰ Bytes | 50% of all words ever spoken by all humans! |`,
         bodyBn: `প্রফেসর আক্কাস আলীর লেকচারের মূল পরিমাপ ছক:
 
 | এককের নাম | সঠিক গুণক | গাণিতিক পাওয়ার | বাস্তব জীবনের উপমা |
@@ -175,7 +175,7 @@ export const MODULE_3_LESSONS = [
 | **বাস্তব উদাহরণ** | RAM, Cache, Registers, BIOS ROM | SSD, Hard Disk, Pen Drive, CD/DVD |`,
       },
     ],
-    interactiveType: 'lesson5-suite',
+    interactiveType: 'lesson15-suite',
   },
 
   // ========================================================
@@ -261,7 +261,7 @@ export const MODULE_3_LESSONS = [
 ৫. **ফ্ল্যাশ মেমোরি (Flash Memory):** আধুনিক যুগের রাজা! এটি ইই-পি-রমের উন্নত রূপ যা ব্লকে ব্লকে চোখের পলকে ডাটা লিখতে ও মুছতে পারে। আজকের সমস্ত পেনড্রাইভ, মেমোরি কার্ড ও এসএসডি এই প্রযুক্তিতে চলে!`,
       },
     ],
-    interactiveType: 'lesson5-suite',
+    interactiveType: 'lesson16-suite',
   },
 
   // ========================================================
@@ -347,7 +347,7 @@ export const MODULE_3_LESSONS = [
   - প্রসেসর যখন ক্যাশের মধ্যেই প্রয়োজনীয় তথ্য পেয়ে যায় (**Cache Hit**), তখন এক মুহূর্তও দেরি না করে রকেটের গতিতে কাজ চলতে থাকে!`,
       },
     ],
-    interactiveType: 'lesson5-suite',
+    interactiveType: 'lesson17-suite',
   },
 
   // ========================================================

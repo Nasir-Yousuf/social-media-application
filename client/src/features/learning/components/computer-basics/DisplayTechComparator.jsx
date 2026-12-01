@@ -3,11 +3,7 @@ import {
   Tv,
   Monitor,
   Eye,
-  Zap,
   Activity,
-  Layers,
-  Sparkles,
-  Sun,
   ShieldAlert,
 } from 'lucide-react';
 
@@ -15,7 +11,6 @@ export const DisplayTechComparator = ({ lang = 'both' }) => {
   const [displayType, setDisplayType] = useState('crt'); // 'crt' | 'lcd'
   const [refreshRate, setRefreshRate] = useState(75); // Hz
   const [dotPitch, setDotPitch] = useState(0.24); // mm
-  const [resolution, setResolution] = useState('1080p'); // '640x480' | '720p' | '1080p'
 
   const isFlickering = displayType === 'crt' && refreshRate < 72;
 
@@ -164,7 +159,7 @@ export const DisplayTechComparator = ({ lang = 'both' }) => {
         <div
           className={`p-4 rounded-2xl border space-y-2 ${
             displayType === 'crt'
-              ? 'bg-amber-950/20 border-amber-500/40 text-neutral-300'
+              ? 'bg-amber-50/80 dark:bg-amber-950/20 border-amber-500/40 text-neutral-800 dark:text-neutral-300'
               : 'bg-neutral-50 dark:bg-neutral-900/40 border-neutral-200 dark:border-neutral-800 text-neutral-500'
           }`}
         >
@@ -183,7 +178,7 @@ export const DisplayTechComparator = ({ lang = 'both' }) => {
         <div
           className={`p-4 rounded-2xl border space-y-2 ${
             displayType === 'lcd'
-              ? 'bg-blue-950/20 border-blue-500/40 text-neutral-300'
+              ? 'bg-blue-50/80 dark:bg-blue-950/20 border-blue-500/40 text-neutral-800 dark:text-neutral-300'
               : 'bg-neutral-50 dark:bg-neutral-900/40 border-neutral-200 dark:border-neutral-800 text-neutral-500'
           }`}
         >

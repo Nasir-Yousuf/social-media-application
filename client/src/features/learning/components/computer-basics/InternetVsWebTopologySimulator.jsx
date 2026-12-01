@@ -97,8 +97,8 @@ const NETWORK_ZONES = {
   },
 };
 
-export const InternetVsWebTopologySimulator = ({ lang = 'both' }) => {
-  const [activeTab, setActiveTab] = useState('arpanet'); // 'arpanet' | 'highway'
+export const InternetVsWebTopologySimulator = ({ lang = 'both', initialTab = 'arpanet' }) => {
+  const [activeTab, setActiveTab] = useState(initialTab); // 'arpanet' | 'highway'
   const [downNode, setDownNode] = useState(null); // null | 'R1' | 'R2'
   const [packetStage, setPacketStage] = useState(0); // 0 idle, 1..4 hops
   const [isSending, setIsSending] = useState(false);
