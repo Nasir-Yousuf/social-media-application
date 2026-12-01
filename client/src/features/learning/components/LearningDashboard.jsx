@@ -41,6 +41,9 @@ export const LearningDashboard = ({
   // Determine current/continue lesson
   const currentLessonId = progress.currentLessonId || 'html-intro';
   const currentLesson = LESSONS.find((l) => l.id === currentLessonId) || LESSONS[0];
+  const currentTrackLessonsCount = currentLesson
+    ? LESSONS.filter((l) => l.track === currentLesson.track).length
+    : 0;
 
   const getResumeLessonForTrack = (trackId) => {
     const trackLessons = LESSONS.filter((l) => l.track === trackId);
@@ -169,7 +172,7 @@ export const LearningDashboard = ({
                   : currentLesson.title?.en}
               </h2>
               <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-                Track: {currentLesson.track.toUpperCase()} · Lesson {currentLesson.order} of 8
+                Track: {currentLesson.track.toUpperCase()} · Lesson {currentLesson.order} of {currentTrackLessonsCount || 1}
               </p>
             </div>
           </div>

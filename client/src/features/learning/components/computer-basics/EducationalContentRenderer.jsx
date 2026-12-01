@@ -4,19 +4,20 @@ import React from 'react';
  * EducationalContentRenderer
  * Zero-dependency, high-fidelity markdown and rich-text parser designed specifically
  * for educational curriculum content in Clearfeed.
- * 
+ *
  * Accurately parses and formats:
+ * - Fenced code / trace blocks (```lang ... ```)
+ * - Callout / story / analogy blockquotes (> ...)
+ * - Subheadings (## or ### Heading)
  * - Markdown tables (| Col 1 | Col 2 |) with responsive scrolling and zebra striping
  * - Numbered lists (1. **Heading:** text)
  * - Bullet lists (- or * items)
  * - **Bold** and *Italic* text
  * - `Inline code` tags
- * - Subheadings and paragraph breaks
  */
 export const EducationalContentRenderer = ({ content = '', className = '' }) => {
   if (!content) return null;
 
-  // Helper to parse inline styles: bold, italic, inline code
   const parseInline = (text) => {
     if (!text) return null;
     const elements = [];
@@ -77,12 +78,13 @@ export const EducationalContentRenderer = ({ content = '', className = '' }) => 
     return elements;
   };
 
-  // Split content into blocks by double newlines or table boundary
   const lines = content.split('\n');
   const blocks = [];
   let currentTable = null;
   let currentList = null;
   let currentParagraph = [];
+  let currentCallout = null;
+  let currentCodeBlock = null;
 
   const flushParagraph = () => {
     if (currentParagraph.length > 0) {
@@ -108,17 +110,84 @@ export const EducationalContentRenderer = ({ content = '', className = '' }) => 
     }
   };
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
+  const flushCallout = () => {
+    if (currentCallout) {
+      blocks.push(currentCallout);
+      currentCallout = null;
+    }
+  };
 
-    // 1. Markdown Table Row: starts and ends with '|'
+  for (let i = 0; i < lines.length; i++) {
+    const rawLine = lines[i];
+    const line = rawLine.trim();
+
+    // 0. Fenced Code Block (```)
+    if (line.startsWith('```')) {
+      flushParagraph();
+      flushList();
+      flushTable();
+      flushCallout();
+
+      if (!currentCodeBlock) {
+        currentCodeBlock = {
+          type: 'code',
+          lang: line.slice(3).trim(),
+          lines: [],
+        };
+      } else {
+        blocks.push(currentCodeBlock);
+        currentCodeBlock = null;
+      }
+      continue;
+    }
+
+    if (currentCodeBlock) {
+      currentCodeBlock.lines.push(rawLine);
+      continue;
+    }
+
+    // 1. Subheadings (## or ###)
+    const headingMatch = line.match(/^(#{2,4})\s+(.*)$/);
+    if (headingMatch) {
+      flushParagraph();
+      flushList();
+      flushTable();
+      flushCallout();
+      blocks.push({
+        type: 'heading',
+        level: headingMatch[1].length,
+        text: headingMatch[2],
+      });
+      continue;
+    }
+
+    // 2. Callout / Blockquote (> ...)
+    if (line.startsWith('>')) {
+      flushParagraph();
+      flushList();
+      flushTable();
+      const quoteText = line.replace(/^>\s?/, '');
+      if (!currentCallout) {
+        currentCallout = {
+          type: 'callout',
+          lines: [],
+        };
+      }
+      if (quoteText) {
+        currentCallout.lines.push(quoteText);
+      }
+      continue;
+    } else {
+      flushCallout();
+    }
+
+    // 3. Markdown Table Row: starts and ends with '|'
     if (line.startsWith('|') && line.endsWith('|')) {
       flushParagraph();
       flushList();
 
-      // Check if it's a separator line: e.g. | :--- | :--- | or | --- |
       if (/^\|(\s*:?-+:?\s*\|)+$/.test(line)) {
-        continue; // skip separator row, columns already inferred
+        continue;
       }
 
       const cells = line
@@ -140,7 +209,7 @@ export const EducationalContentRenderer = ({ content = '', className = '' }) => 
       flushTable();
     }
 
-    // 2. Numbered List Item: e.g. "1. **Input Unit:** ..."
+    // 4. Numbered List Item: e.g. "1. **Input Unit:** ..."
     const numMatch = line.match(/^(\d+)\.\s+(.*)$/);
     if (numMatch) {
       flushParagraph();
@@ -160,7 +229,7 @@ export const EducationalContentRenderer = ({ content = '', className = '' }) => 
       continue;
     }
 
-    // 3. Bullet List Item: e.g. "- Item" or "* Item"
+    // 5. Bullet List Item: e.g. "- Item" or "* Item"
     const bulletMatch = line.match(/^[-*]\s+(.*)$/);
     if (bulletMatch) {
       flushParagraph();
@@ -177,7 +246,7 @@ export const EducationalContentRenderer = ({ content = '', className = '' }) => 
       continue;
     }
 
-    // 4. Blank line: flush current paragraph / list / table
+    // 6. Blank line: flush current block
     if (!line) {
       flushParagraph();
       flushList();
@@ -185,12 +254,16 @@ export const EducationalContentRenderer = ({ content = '', className = '' }) => 
       continue;
     }
 
-    // 5. Regular text line
+    // 7. Regular text line
     flushList();
     flushTable();
     currentParagraph.push(line);
   }
 
+  if (currentCodeBlock) {
+    blocks.push(currentCodeBlock);
+  }
+  flushCallout();
   flushParagraph();
   flushList();
   flushTable();
@@ -198,7 +271,50 @@ export const EducationalContentRenderer = ({ content = '', className = '' }) => 
   return (
     <div className={`space-y-3.5 text-neutral-800 dark:text-neutral-200 text-xs sm:text-sm leading-relaxed ${className}`}>
       {blocks.map((block, bIdx) => {
-        // Render Markdown Table
+        if (block.type === 'code') {
+          return (
+            <div
+              key={bIdx}
+              className="my-3 rounded-2xl border border-neutral-800 bg-neutral-950 text-neutral-100 overflow-hidden shadow-xs"
+            >
+              {block.lang && (
+                <div className="px-3.5 py-1.5 border-b border-neutral-800 bg-neutral-900/80 text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-400">
+                  {block.lang}
+                </div>
+              )}
+              <pre className="p-3.5 sm:p-4 overflow-x-auto font-mono text-[11px] sm:text-xs leading-relaxed text-sky-200">
+                <code>{block.lines.join('\n')}</code>
+              </pre>
+            </div>
+          );
+        }
+
+        if (block.type === 'heading') {
+          return (
+            <h5
+              key={bIdx}
+              className="pt-2 text-sm sm:text-base font-black text-neutral-900 dark:text-neutral-100 tracking-tight"
+            >
+              {parseInline(block.text)}
+            </h5>
+          );
+        }
+
+        if (block.type === 'callout') {
+          return (
+            <div
+              key={bIdx}
+              className="my-3 rounded-2xl border-l-4 border-amber-500 bg-amber-50/70 dark:bg-amber-950/20 px-4 py-3 text-xs sm:text-[13px] text-neutral-800 dark:text-neutral-200 space-y-1.5"
+            >
+              {block.lines.map((qLine, qIdx) => (
+                <p key={qIdx} className="leading-relaxed">
+                  {parseInline(qLine)}
+                </p>
+              ))}
+            </div>
+          );
+        }
+
         if (block.type === 'table') {
           return (
             <div
@@ -240,7 +356,6 @@ export const EducationalContentRenderer = ({ content = '', className = '' }) => 
           );
         }
 
-        // Render Ordered List (Numbered)
         if (block.type === 'list' && block.listType === 'ordered') {
           return (
             <div key={bIdx} className="space-y-2 my-2">
@@ -261,7 +376,6 @@ export const EducationalContentRenderer = ({ content = '', className = '' }) => 
           );
         }
 
-        // Render Bullet List
         if (block.type === 'list' && block.listType === 'bullet') {
           return (
             <ul key={bIdx} className="space-y-1.5 my-2 pl-2">
@@ -278,7 +392,6 @@ export const EducationalContentRenderer = ({ content = '', className = '' }) => 
           );
         }
 
-        // Render Standard Paragraph
         if (block.type === 'paragraph') {
           return (
             <p key={bIdx} className="leading-relaxed">

@@ -9,7 +9,7 @@ import { REACT_LESSONS } from './reactCurriculum.js';
 import { TYPESCRIPT_LESSONS } from './typescriptCurriculum.js';
 import { NEXTJS_LESSONS } from './nextjsCurriculum.js';
 import { PYCHARM_LESSONS } from './pycharmCurriculum.js';
-import { COMPUTER_BASICS_LESSONS } from './computerBasicsCurriculum.js';
+import { COMPUTER_BASICS_LESSONS, COMPUTER_BASICS_TRACK } from './computerBasicsCurriculum.js';
 import { MYSQL_LESSONS } from './mysqlCurriculum/index.js';
 
 export const TRACKS = [
@@ -17,19 +17,16 @@ export const TRACKS = [
     id: 'computer-basics',
     title: 'Computer Basics',
     subtitle: {
-      en: 'Complete Computer Hardware, CPU, Memory, I/O & OS Mastery',
-      bn: 'কম্পিউটার হার্ডওয়্যার, সিপিইউ, মেমোরি, ইনপুট/আউটপুট ও অপারেটিং সিস্টেম সম্পূর্ণ শিক্ষা',
+      en: 'Complete Computer Hardware, CPU, Memory, I/O, OS & CS Mastery',
+      bn: 'কম্পিউটার হার্ডওয়্যার, সিপিইউ, মেমোরি, ইনপুট/আউটপুট, ওএস ও কম্পিউটার বিজ্ঞানের সম্পূর্ণ শিক্ষা',
     },
-    description: {
-      en: 'Web-101 Complete Mastery: Computer Hardware & Software Fundamentals across all 6 lecture modules. Covers principles & units, CPU architecture & bus system, memory hierarchy (Bit to EB), input/output mechanics, display & printing technologies, and operating systems.',
-      bn: 'ওয়েব-১০১: কম্পিউটার ফান্ডামেন্টালস এর সম্পূর্ণ ৬টি মডিউল। কাজের মূলনীতি, সিপিইউ আর্কিটেকচার ও বাস হাইওয়ে, মেমোরি স্তরবিন্যাস (বিট থেকে এক্সাবাইট), কীবোর্ড/মাউস মেকানিজম, প্রিন্টার/মনিটর প্রযুক্তি এবং অপারেটিং সিস্টেমের গভীর বিশ্লেষণ।',
-    },
+    description: COMPUTER_BASICS_TRACK.description,
     icon: 'cpu',
     color: 'from-emerald-500 via-teal-600 to-sky-600',
     accentColor: '#10b981',
-    badge: '32 Lessons • Web-101 Complete Mastery',
+    badge: COMPUTER_BASICS_TRACK.badge,
     category: 'Foundations',
-    totalLessons: 32,
+    totalLessons: COMPUTER_BASICS_TRACK.totalLessons,
   },
   {
     id: 'html',

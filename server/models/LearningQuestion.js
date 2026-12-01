@@ -21,7 +21,7 @@ const learningQuestionSchema = new mongoose.Schema(
     },
     track: {
       type: String,
-      enum: ['html', 'css', 'javascript', 'bootstrap', 'ai', 'general'],
+      enum: ['computer-basics', 'html', 'css', 'javascript', 'bootstrap', 'ai', 'general'],
       default: 'general',
       index: true,
     },

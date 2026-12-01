@@ -7,7 +7,10 @@ import {
   Sparkles,
   HelpCircle,
 } from 'lucide-react';
-import { COMPUTER_BASICS_LESSONS } from '../../data/computerBasicsCurriculum';
+import {
+  COMPUTER_BASICS_LESSONS,
+  COMPUTER_BASICS_MODULES,
+} from '../../data/computerBasicsCurriculum';
 
 export const LessonNavigation = ({
   currentLessonId,
@@ -34,7 +37,7 @@ export const LessonNavigation = ({
           className="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-600 dark:text-neutral-400 hover:text-emerald-500 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Course Roadmap (All 8 Lessons)</span>
+          <span>Course Roadmap (All {COMPUTER_BASICS_LESSONS.length} Lessons)</span>
         </NavLink>
 
         <div className="flex items-center gap-2">
@@ -42,12 +45,16 @@ export const LessonNavigation = ({
           <select
             value={currentLesson.id}
             onChange={(e) => navigate(`/learn/computer-basics/${e.target.value}`)}
-            className="px-3 py-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-xs font-bold cursor-pointer"
+            className="px-3 py-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-xs font-bold cursor-pointer max-w-[260px] sm:max-w-xs"
           >
-            {COMPUTER_BASICS_LESSONS.map((l) => (
-              <option key={l.id} value={l.id}>
-                Lesson {l.order}: {l.title.en}
-              </option>
+            {COMPUTER_BASICS_MODULES.map((mod) => (
+              <optgroup key={mod.id} label={mod.title.en}>
+                {mod.lessons.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    Lesson {l.order}: {l.title.en}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
 

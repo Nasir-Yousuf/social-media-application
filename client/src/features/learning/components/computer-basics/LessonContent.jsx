@@ -7,6 +7,10 @@ import {
   Layers,
   BookOpen,
 } from 'lucide-react';
+import {
+  COMPUTER_BASICS_LESSONS,
+  getComputerBasicsModuleForLesson,
+} from '../../data/computerBasicsCurriculum';
 import ComputerArchitectureDiagram from './ComputerArchitectureDiagram';
 import HardwareSoftwareChart from './HardwareSoftwareChart';
 import MemoryHierarchyVisualizer from './MemoryHierarchyVisualizer';
@@ -20,7 +24,7 @@ import GuiVsCliInteractiveConsole from './GuiVsCliInteractiveConsole';
 import SystemFeedbackLoopSimulator from './SystemFeedbackLoopSimulator';
 import EducationalContentRenderer from './EducationalContentRenderer';
 
-// Brand New Interactive Simulators for Modules 2, 3, 4, 5, 6
+// Interactive Simulators for Modules 2, 3, 4, 5, 6
 import CpuBusSystemSimulator from './CpuBusSystemSimulator';
 import RiscVsCiscComparator from './RiscVsCiscComparator';
 import MemoryUnitsLadderSimulator from './MemoryUnitsLadderSimulator';
@@ -30,12 +34,182 @@ import PrintSpoolerSimulator from './PrintSpoolerSimulator';
 import DisplayTechComparator from './DisplayTechComparator';
 import OsSchedulerAndDefragSimulator from './OsSchedulerAndDefragSimulator';
 
+// Interactive Simulators for Module 7 (Internet & WWW)
+import InternetVsWebTopologySimulator from './InternetVsWebTopologySimulator';
+import TcpIpAndDnsSimulator from './TcpIpAndDnsSimulator';
+import WebsiteJourneySimulator from './WebsiteJourneySimulator';
+import WebFileAndWorkflowSimulator from './WebFileAndWorkflowSimulator';
+import InternetWebQuiz from './InternetWebQuiz';
+
+// Interactive Simulators for Module 8 (Overview of Cryptography)
+import CipherPipelineAnimator from './CipherPipelineAnimator';
+import ClassicalCiphersPlayground from './ClassicalCiphersPlayground';
+import StreamXorAndBlockSimulator from './StreamXorAndBlockSimulator';
+import SymmetricVsAsymmetricPadlockLab from './SymmetricVsAsymmetricPadlockLab';
+import CryptosystemsAndHybridLab from './CryptosystemsAndHybridLab';
+import CryptographyQuiz from './CryptographyQuiz';
+
+// Interactive Simulators for Module 9 (Network Security Basics)
+import NetworkSecurityModelSimulator from './NetworkSecurityModelSimulator';
+import CiaVsDadTriadSimulator from './CiaVsDadTriadSimulator';
+import SecurityAttackLabSimulator from './SecurityAttackLabSimulator';
+import NetworkSecurityQuiz from './NetworkSecurityQuiz';
+
+// Interactive Simulators for Module 10 (Digital Signature & Cryptographic Hash Function)
+import DigitalSignaturePipelineLab from './DigitalSignaturePipelineLab';
+import HashAvalancheAndTableLab from './HashAvalancheAndTableLab';
+import HashMathAndPasswordVaultLab from './HashMathAndPasswordVaultLab';
+import MacVsHashAuthSimulator from './MacVsHashAuthSimulator';
+import HashAndSignatureQuiz from './HashAndSignatureQuiz';
+
+// Interactive Simulators for Module 11 (Traditional Substitution Ciphers)
+import AdditiveModuloWheelLab from './AdditiveModuloWheelLab';
+import MultiplicativeAffineLab from './MultiplicativeAffineLab';
+import PolyalphabeticStreamLab from './PolyalphabeticStreamLab';
+import PlayfairGridAnimator from './PlayfairGridAnimator';
+import OtpAndHillMatrixLab from './OtpAndHillMatrixLab';
+import ClassicalSubstitutionQuiz from './ClassicalSubstitutionQuiz';
+
+const SIMULATOR_REGISTRY = {
+  'lesson1-suite': () => (
+    <div className="space-y-6">
+      <IPOMachineSimulator />
+      <SpeedRaceSimulator />
+    </div>
+  ),
+  'lesson2-suite': ({ lang }) => <FiveUnitsHubVisualizer lang={lang} />,
+  'architecture-diagram-simulation': ({ lang, lesson, onLessonCompleted }) => (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-black text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
+          <Layers className="w-5 h-5 text-sky-500" />
+          <span>Interactive Functional Block Diagram &amp; Guided Simulation</span>
+        </h2>
+        <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400">
+          Signature Simulation
+        </span>
+      </div>
+      <ComputerArchitectureDiagram
+        lang={lang}
+        onSimulationComplete={() => {
+          if (onLessonCompleted) onLessonCompleted(lesson.id);
+        }}
+      />
+    </div>
+  ),
+  'lesson4-suite': () => (
+    <div className="space-y-6">
+      <SystemFeedbackLoopSimulator />
+      <HardwareSoftwareChart />
+    </div>
+  ),
+  'lesson5-suite': () => (
+    <div className="space-y-6">
+      <DeskVsBookshelfSimulator />
+      <MemoryHierarchyVisualizer />
+    </div>
+  ),
+  'lesson6-suite': () => <GuiVsCliInteractiveConsole />,
+  'lesson7-suite': () => <ElectricalVsElectronicComparator />,
+  'lesson10-suite': ({ lang }) => <RiscVsCiscComparator lang={lang} />,
+  'lesson11-suite': ({ lang }) => <CpuBusSystemSimulator lang={lang} />,
+  'lesson14-suite': ({ lang }) => <MemoryUnitsLadderSimulator lang={lang} />,
+  'lesson18-suite': ({ lang }) => <CpuMemoryCycleSimulator lang={lang} />,
+  'lesson19-suite': ({ lang }) => <KeyboardInterruptSimulator lang={lang} />,
+  'lesson24-suite': ({ lang }) => <PrintSpoolerSimulator lang={lang} />,
+  'lesson25-suite': ({ lang }) => <DisplayTechComparator lang={lang} />,
+  'lesson28-suite': ({ lang }) => <OsSchedulerAndDefragSimulator lang={lang} />,
+  'lesson31-suite': ({ lang }) => <OsSchedulerAndDefragSimulator lang={lang} />,
+  'module7-internet-web': ({ lang }) => <InternetVsWebTopologySimulator lang={lang} />,
+  'module7-tcpip-dns': ({ lang }) => <TcpIpAndDnsSimulator lang={lang} />,
+  'module7-website-journey': ({ lang }) => <WebsiteJourneySimulator lang={lang} />,
+  'module7-files-workflow': ({ lang }) => <WebFileAndWorkflowSimulator lang={lang} />,
+  'module7-quiz': ({ lesson, onLessonCompleted }) => (
+    <InternetWebQuiz
+      onComplete={() => {
+        if (onLessonCompleted) onLessonCompleted(lesson.id);
+      }}
+    />
+  ),
+  'module8-cipher-pipeline': ({ lang }) => <CipherPipelineAnimator lang={lang} />,
+  'module8-classical-ciphers': ({ lang }) => <ClassicalCiphersPlayground lang={lang} />,
+  'module8-stream-block': ({ lang }) => <StreamXorAndBlockSimulator lang={lang} />,
+  'module8-padlock-exchange': ({ lang }) => <SymmetricVsAsymmetricPadlockLab lang={lang} />,
+  'module8-cryptosystems': ({ lang }) => <CryptosystemsAndHybridLab lang={lang} />,
+  'module8-quiz': ({ lesson, onLessonCompleted }) => (
+    <CryptographyQuiz
+      onComplete={() => {
+        if (onLessonCompleted) onLessonCompleted(lesson.id);
+      }}
+    />
+  ),
+  'module9-security-model': ({ lang }) => <NetworkSecurityModelSimulator lang={lang} />,
+  'module9-cia-dad': ({ lang }) => <CiaVsDadTriadSimulator lang={lang} />,
+  'module9-attack-lab': ({ lang }) => <SecurityAttackLabSimulator lang={lang} />,
+  'module9-quiz': ({ lesson, onLessonCompleted }) => (
+    <NetworkSecurityQuiz
+      onComplete={() => {
+        if (onLessonCompleted) onLessonCompleted(lesson.id);
+      }}
+    />
+  ),
+  'module10-signature-studio': ({ lang }) => <DigitalSignaturePipelineLab lang={lang} />,
+  'module10-hash-avalanche': ({ lang }) => <HashAvalancheAndTableLab lang={lang} />,
+  'module10-hash-methods': ({ lang }) => <HashMathAndPasswordVaultLab lang={lang} />,
+  'module10-mac-comparator': ({ lang }) => <MacVsHashAuthSimulator lang={lang} />,
+  'module10-quiz': ({ lesson, onLessonCompleted }) => (
+    <HashAndSignatureQuiz
+      onComplete={() => {
+        if (onLessonCompleted) onLessonCompleted(lesson.id);
+      }}
+    />
+  ),
+  'module11-additive-lab': ({ lang }) => <AdditiveModuloWheelLab lang={lang} />,
+  'module11-multiplicative-affine': ({ lang }) => <MultiplicativeAffineLab lang={lang} />,
+  'module11-autokey-vigenere': ({ lang }) => <PolyalphabeticStreamLab lang={lang} />,
+  'module11-playfair-grid': ({ lang }) => <PlayfairGridAnimator lang={lang} />,
+  'module11-otp-hill': ({ lang }) => <OtpAndHillMatrixLab lang={lang} />,
+  'module11-quiz': ({ lesson, onLessonCompleted }) => (
+    <ClassicalSubstitutionQuiz
+      onComplete={() => {
+        if (onLessonCompleted) onLessonCompleted(lesson.id);
+      }}
+    />
+  ),
+  'comprehensive-quiz-and-drills': ({ lesson, onLessonCompleted }) => (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-black text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
+          <Award className="w-5 h-5 text-amber-500" />
+          <span>Exam Revision Center &amp; Practice Assessment</span>
+        </h2>
+        <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400">
+          Interactive Quiz
+        </span>
+      </div>
+      <ComputerBasicsQuiz
+        onComplete={() => {
+          if (onLessonCompleted) onLessonCompleted(lesson.id);
+        }}
+      />
+    </div>
+  ),
+};
+
 export const LessonContent = ({
   lesson,
   lang = 'both',
   onLessonCompleted,
 }) => {
   if (!lesson) return null;
+
+  const totalLessons = COMPUTER_BASICS_LESSONS.length;
+  const lessonModule = getComputerBasicsModuleForLesson(lesson.id);
+  const simulatorKeys = Array.isArray(lesson.interactiveTypes)
+    ? lesson.interactiveTypes
+    : lesson.interactiveType
+      ? [lesson.interactiveType]
+      : [];
 
   return (
     <div className="space-y-8 font-sans">
@@ -48,14 +222,14 @@ export const LessonContent = ({
         <div className="relative z-10 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-              Web-101 · Lesson {lesson.order} of 32
+              {lessonModule ? `Module ${lessonModule.number}` : 'Web-101'} · Lesson {lesson.order} of {totalLessons}
             </span>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/10 text-neutral-300">
               {lesson.difficulty}
             </span>
             <span className="inline-flex items-center gap-1 text-xs text-neutral-400">
               <Clock className="w-3.5 h-3.5" />
-              <span>{lesson.estimatedMinutes} mins read & interact</span>
+              <span>{lesson.estimatedMinutes} mins read &amp; interact</span>
             </span>
           </div>
 
@@ -63,16 +237,16 @@ export const LessonContent = ({
             {lang === 'bn'
               ? lesson.title?.bn
               : lang === 'both'
-              ? `${lesson.title?.en} (${lesson.title?.bn})`
-              : lesson.title?.en}
+                ? `${lesson.title?.en} (${lesson.title?.bn})`
+                : lesson.title?.en}
           </h1>
 
           <p className="text-sm text-neutral-300 max-w-2xl leading-relaxed">
             {lang === 'bn'
               ? lesson.subtitle?.bn
               : lang === 'both'
-              ? `${lesson.subtitle?.en} · ${lesson.subtitle?.bn}`
-              : lesson.subtitle?.en}
+                ? `${lesson.subtitle?.en} · ${lesson.subtitle?.bn}`
+                : lesson.subtitle?.en}
           </p>
         </div>
       </div>
@@ -131,147 +305,19 @@ export const LessonContent = ({
       )}
 
       {/* ========================================================
-          INTERACTIVE ANIMATIONS & SUITES (1 to 2 PER LESSON)
+          INTERACTIVE ANIMATIONS & SUITES (EXTENSIBLE REGISTRY)
          ======================================================== */}
-      {/* LESSON 1, 23, 26 SUITE: IPO Conveyor + Speed Race */}
-      {lesson.interactiveType === 'lesson1-suite' && (
+      {simulatorKeys.length > 0 && (
         <div className="space-y-6">
-          <IPOMachineSimulator />
-          <SpeedRaceSimulator />
-        </div>
-      )}
-
-      {/* LESSON 2, 9, 20 SUITE: 5 Functional Units Communication Hub */}
-      {lesson.interactiveType === 'lesson2-suite' && (
-        <div className="space-y-6">
-          <FiveUnitsHubVisualizer lang={lang} />
-        </div>
-      )}
-
-      {/* LESSON 3 SUITE: Signature Functional Block Diagram Simulation */}
-      {lesson.interactiveType === 'architecture-diagram-simulation' && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-black text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
-              <Layers className="w-5 h-5 text-sky-500" />
-              <span>Interactive Functional Block Diagram & Guided Simulation</span>
-            </h2>
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400">
-              Signature Simulation
-            </span>
-          </div>
-          <ComputerArchitectureDiagram
-            lang={lang}
-            onSimulationComplete={() => {
-              if (onLessonCompleted) onLessonCompleted(lesson.id);
-            }}
-          />
-        </div>
-      )}
-
-      {/* LESSON 4 SUITE: Feedback Loop + Taxonomy Tree */}
-      {lesson.interactiveType === 'lesson4-suite' && (
-        <div className="space-y-6">
-          <SystemFeedbackLoopSimulator />
-          <HardwareSoftwareChart />
-        </div>
-      )}
-
-      {/* LESSON 5, 15, 16, 17 SUITE: Desk vs Bookshelf (RAM vs SSD) + Hierarchy Pyramid */}
-      {lesson.interactiveType === 'lesson5-suite' && (
-        <div className="space-y-6">
-          <DeskVsBookshelfSimulator />
-          <MemoryHierarchyVisualizer />
-        </div>
-      )}
-
-      {/* LESSON 6, 27, 29, 30 SUITE: GUI vs CLI Interactive Console */}
-      {lesson.interactiveType === 'lesson6-suite' && (
-        <div className="space-y-6">
-          <GuiVsCliInteractiveConsole />
-        </div>
-      )}
-
-      {/* LESSON 7 SUITE: Electrical vs Electronic Demonstrator & Transistor Switch */}
-      {lesson.interactiveType === 'lesson7-suite' && (
-        <div className="space-y-6">
-          <ElectricalVsElectronicComparator />
-        </div>
-      )}
-
-      {/* LESSON 10, 13 SUITE: RISC vs CISC Architecture Race */}
-      {lesson.interactiveType === 'lesson10-suite' && (
-        <div className="space-y-6">
-          <RiscVsCiscComparator lang={lang} />
-        </div>
-      )}
-
-      {/* LESSON 11, 12 SUITE: Computer Bus 3-Lane Highway Simulator */}
-      {lesson.interactiveType === 'lesson11-suite' && (
-        <div className="space-y-6">
-          <CpuBusSystemSimulator lang={lang} />
-        </div>
-      )}
-
-      {/* LESSON 14 SUITE: Digital Memory Units Ladder & Scale */}
-      {lesson.interactiveType === 'lesson14-suite' && (
-        <div className="space-y-6">
-          <MemoryUnitsLadderSimulator lang={lang} />
-        </div>
-      )}
-
-      {/* LESSON 18 SUITE: CPU Memory Read & Write Cycle Micro-Stepper */}
-      {lesson.interactiveType === 'lesson18-suite' && (
-        <div className="space-y-6">
-          <CpuMemoryCycleSimulator lang={lang} />
-        </div>
-      )}
-
-      {/* LESSON 19, 21, 22 SUITE: Keyboard Mechanics, Buffers & IRQ 1 Interrupt */}
-      {lesson.interactiveType === 'lesson19-suite' && (
-        <div className="space-y-6">
-          <KeyboardInterruptSimulator lang={lang} />
-        </div>
-      )}
-
-      {/* LESSON 24 SUITE: Printers & Print Spooling (SPOOL) */}
-      {lesson.interactiveType === 'lesson24-suite' && (
-        <div className="space-y-6">
-          <PrintSpoolerSimulator lang={lang} />
-        </div>
-      )}
-
-      {/* LESSON 25 SUITE: Display Technologies (CRT vs LCD) */}
-      {lesson.interactiveType === 'lesson25-suite' && (
-        <div className="space-y-6">
-          <DisplayTechComparator lang={lang} />
-        </div>
-      )}
-
-      {/* LESSON 28, 31 SUITE: OS Scheduler & Disk Defragmenter */}
-      {(lesson.interactiveType === 'lesson28-suite' || lesson.interactiveType === 'lesson31-suite') && (
-        <div className="space-y-6">
-          <OsSchedulerAndDefragSimulator lang={lang} />
-        </div>
-      )}
-
-      {/* LESSON 8, 32 SUITE: Revision Assessment & Sorting Drills */}
-      {lesson.interactiveType === 'comprehensive-quiz-and-drills' && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-black text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
-              <Award className="w-5 h-5 text-amber-500" />
-              <span>Exam Revision Center & Practice Assessment</span>
-            </h2>
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400">
-              Interactive Quiz
-            </span>
-          </div>
-          <ComputerBasicsQuiz
-            onComplete={() => {
-              if (onLessonCompleted) onLessonCompleted(lesson.id);
-            }}
-          />
+          {simulatorKeys.map((simKey) => {
+            const renderSim = SIMULATOR_REGISTRY[simKey];
+            if (!renderSim) return null;
+            return (
+              <React.Fragment key={simKey}>
+                {renderSim({ lang, lesson, onLessonCompleted })}
+              </React.Fragment>
+            );
+          })}
         </div>
       )}
 
@@ -282,7 +328,7 @@ export const LessonContent = ({
         <div className="flex items-center justify-between pb-1 border-b border-neutral-200/60 dark:border-neutral-800">
           <h3 className="text-xs font-black uppercase tracking-wider text-neutral-500 dark:text-neutral-400 flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-sky-500" />
-            <span>Study Guide & Clear Explanations / সহজ ভাষায় বিস্তারিত ব্যাখ্যা</span>
+            <span>Study Guide &amp; Clear Explanations / সহজ ভাষায় বিস্তারিত ব্যাখ্যা</span>
           </h3>
           <span className="text-[11px] font-bold text-neutral-400">
             {lang === 'bn' ? 'বাংলা সংস্করণ' : lang === 'both' ? 'দ্বিভাষিক সংস্করণ (Bilingual)' : 'English Edition'}
@@ -300,8 +346,8 @@ export const LessonContent = ({
                 {lang === 'bn'
                   ? section.headingBn || section.heading
                   : lang === 'both'
-                  ? `${section.heading} ${section.headingBn ? `· ${section.headingBn}` : ''}`
-                  : section.heading}
+                    ? `${section.heading} ${section.headingBn ? `· ${section.headingBn}` : ''}`
+                    : section.heading}
               </h4>
             </div>
 
@@ -315,7 +361,7 @@ export const LessonContent = ({
               <EducationalContentRenderer content={section.bodyBn || section.bodyEn} />
             )}
 
-            {/* 3. Both (Bilingual Mode): Structured Side-by-Side or Stacked Bilingual Cards */}
+            {/* 3. Both (Bilingual Mode) */}
             {lang === 'both' && (
               <div className="space-y-5">
                 {/* English Content Box */}
