@@ -592,15 +592,15 @@ export const MeshDiagnosticsScreen = ({ navigation }) => {
           </View>
           <View style={styles.metaRow}>
             <Text style={[styles.metaLabel, { color: currentColors.subtext }]}>Service UUID:</Text>
-            <Text style={[styles.metaCode, { color: currentColors.text }]}>0000CFM1...5F9B34FB</Text>
+            <Text style={[styles.metaCode, { color: currentColors.text }]}>0000CF01...5F9B34FB</Text>
           </View>
           <View style={styles.metaRow}>
             <Text style={[styles.metaLabel, { color: currentColors.subtext }]}>TX/RX Char:</Text>
-            <Text style={[styles.metaCode, { color: currentColors.text }]}>0000CFM2 (Notify/Write)</Text>
+            <Text style={[styles.metaCode, { color: currentColors.text }]}>0000CF02 (Notify/Write)</Text>
           </View>
           <View style={styles.metaRow}>
             <Text style={[styles.metaLabel, { color: currentColors.subtext }]}>Identity Char:</Text>
-            <Text style={[styles.metaCode, { color: currentColors.text }]}>0000CFM3 (Read Beacon)</Text>
+            <Text style={[styles.metaCode, { color: currentColors.text }]}>0000CF03 (Read Beacon)</Text>
           </View>
           <View style={styles.metaRow}>
             <Text style={[styles.metaLabel, { color: currentColors.subtext }]}>Advertising:</Text>

@@ -19,12 +19,20 @@ import {
   Copy,
   Reply,
   CornerUpLeft,
+  Phone,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useCall } from '../context/CallContext';
 import socketService from '../services/socket';
 import api from '../api/client';
 import { Conversation, ChatMessage, User } from '../types';
 import AiSettingsModal from '../components/chat/AiSettingsModal';
+import Avatar from '../components/common/Avatar';
+import {
+  WhatsAppReactionPicker,
+  WhatsAppReactionsBadge,
+  WhatsAppReactionsModal,
+} from '../components/chat/WhatsAppReactions';
 
 const QUICK_EMOJIS = ['👍', '❤️', '🔥', '🚀', '💻', '💡', '🎉', '🧠', '✨', '🎯', '💯'];
 const CODE_LANGUAGES = [
@@ -38,8 +46,9 @@ const CODE_LANGUAGES = [
 ];
 
 export const MessagesView: React.FC = () => {
-  const { user: currentUser, backendConnected } = useAuth();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { user: currentUser } = useAuth();
+  const { startCall, openNewCallModal } = useCall() as any;
+  const [searchParams] = useSearchParams();
   const userParam = searchParams.get('user');
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -69,6 +78,12 @@ export const MessagesView: React.FC = () => {
   const [isPartnerTyping, setIsPartnerTyping] = useState<boolean>(false);
   const [replyingTo, setReplyingTo] = useState<{ messageId: string; text: string; senderName: string; hasCode: boolean } | null>(null);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
+  const [reactionPickerMsgId, setReactionPickerMsgId] = useState<string | null>(null);
+  const [reactionModalData, setReactionModalData] = useState<{
+    isOpen: boolean;
+    reactions: any[];
+    messageId: string | null;
+  }>({ isOpen: false, reactions: [], messageId: null });
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const activeConvIdRef = useRef<string | null>(null);
@@ -567,22 +582,30 @@ export const MessagesView: React.FC = () => {
   );
 
   return (
-    <div className="h-full flex overflow-hidden">
+    <div className="h-full flex overflow-hidden bg-neutral-50 dark:bg-black">
       {/* Sidebar: Conversations List */}
-      <div className="w-80 border-r border-neutral-800/80 bg-neutral-900/40 flex flex-col shrink-0">
-        <div className="p-4 border-b border-neutral-800/80 space-y-3">
+      <div className="w-80 border-r border-neutral-200 dark:border-neutral-800/80 bg-white dark:bg-[#0e1117] flex flex-col shrink-0">
+        <div className="p-4 border-b border-neutral-200 dark:border-neutral-800/80 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-neutral-100 flex items-center gap-2">
-              <MessageSquare className="w-5 h-5 text-sky-400" />
-              Online Messages
+            <h2 className="text-base font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
+              <MessageSquare className="w-5 h-5 text-sky-500" />
+              Messages
             </h2>
             <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => openNewCallModal('direct')}
+                className="p-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 hover:bg-emerald-500/15 text-emerald-500 transition cursor-pointer"
+                title="Voice Call, Group Call or Live Spaces"
+              >
+                <Phone className="w-3.5 h-3.5" />
+              </button>
               <button
                 onClick={() => {
                   fetchDirectoryMembers();
                   setShowNewChatModal(true);
                 }}
-                className="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-400 border border-sky-500/30 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 dark:text-sky-400 border border-sky-500/30 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
                 title="Start new conversation with course member"
               >
                 <PenSquare className="w-3.5 h-3.5" />
@@ -590,7 +613,7 @@ export const MessagesView: React.FC = () => {
               </button>
               <button
                 onClick={() => fetchConversations()}
-                className="p-1 text-neutral-400 hover:text-sky-400 rounded-lg hover:bg-neutral-800 transition cursor-pointer"
+                className="p-1 text-neutral-400 hover:text-sky-500 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
                 title="Refresh conversations"
               >
                 <RefreshCw className="w-4 h-4" />
@@ -600,13 +623,13 @@ export const MessagesView: React.FC = () => {
 
           {/* Search bar */}
           <div className="relative">
-            <Search className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" />
+            <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-2.5" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search conversations..."
-              className="w-full bg-neutral-950/80 border border-neutral-800/80 rounded-xl pl-9 pr-3 py-1.5 text-xs text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-sky-500"
+              className="w-full bg-neutral-100 dark:bg-[#16181c] border border-neutral-200 dark:border-neutral-800/80 rounded-xl pl-9 pr-3 py-1.5 text-xs text-neutral-900 dark:text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-sky-500"
             />
           </div>
 
@@ -616,8 +639,8 @@ export const MessagesView: React.FC = () => {
               onClick={() => setFilterUnreadOnly(false)}
               className={`px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
                 !filterUnreadOnly
-                  ? 'bg-sky-500/20 text-sky-300 font-semibold'
-                  : 'text-neutral-400 hover:bg-neutral-800/50'
+                  ? 'bg-sky-500/20 text-sky-600 dark:text-sky-300 font-semibold'
+                  : 'text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800/50'
               }`}
             >
               All
@@ -626,8 +649,8 @@ export const MessagesView: React.FC = () => {
               onClick={() => setFilterUnreadOnly(true)}
               className={`px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
                 filterUnreadOnly
-                  ? 'bg-sky-500/20 text-sky-300 font-semibold'
-                  : 'text-neutral-400 hover:bg-neutral-800/50'
+                  ? 'bg-sky-500/20 text-sky-600 dark:text-sky-300 font-semibold'
+                  : 'text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800/50'
               }`}
             >
               Unread Only
@@ -636,7 +659,7 @@ export const MessagesView: React.FC = () => {
         </div>
 
         {/* Conversation Items */}
-        <div className="flex-1 overflow-y-auto divide-y divide-neutral-800/40">
+        <div className="flex-1 overflow-y-auto divide-y divide-neutral-200/70 dark:divide-neutral-800/40">
           {loadingConvs ? (
             <div className="p-8 text-center text-xs text-neutral-500">
               Loading conversations...
@@ -662,21 +685,24 @@ export const MessagesView: React.FC = () => {
                   key={conv._id}
                   onClick={() => selectConversation(conv)}
                   className={`p-3.5 flex items-center gap-3 cursor-pointer transition select-none ${
-                    isActive ? 'bg-sky-500/10 border-l-2 border-sky-400' : 'hover:bg-neutral-800/40'
+                    isActive
+                      ? 'bg-sky-500/10 border-l-2 border-sky-500'
+                      : 'hover:bg-neutral-100 dark:hover:bg-neutral-800/40'
                   }`}
                 >
-                  <div className="relative">
-                    <div className="w-10 h-10 rounded-full bg-neutral-800 flex items-center justify-center font-bold text-sm text-neutral-200">
-                      {conv.otherUser?.name?.[0]?.toUpperCase() || 'U'}
-                    </div>
-                  </div>
+                  <Avatar
+                    src={conv.otherUser?.avatarUrl}
+                    name={conv.otherUser?.name || 'User'}
+                    size="md"
+                    showRoleBadge={false}
+                  />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between mb-0.5">
-                      <p className="text-xs font-semibold text-neutral-200 truncate flex items-center gap-1.5">
+                      <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-200 truncate flex items-center gap-1.5">
                         <span>{conv.otherUser?.name || 'Classmate'}</span>
                         {(conv.otherUser?.username === 'ai' || conv.otherUser?.isAi) && (
-                          <span className="text-[9px] px-1.5 py-0.2 rounded-full font-black bg-sky-500/10 text-sky-400 border border-sky-500/20 flex items-center gap-0.5">
-                            <Sparkles className="w-2.5 h-2.5 text-sky-400" />
+                          <span className="text-[9px] px-1.5 py-0.2 rounded-full font-black bg-sky-500/10 text-sky-500 border border-sky-500/20 flex items-center gap-0.5">
+                            <Sparkles className="w-2.5 h-2.5 text-sky-500" />
                             <span>AI</span>
                           </span>
                         )}
@@ -690,7 +716,7 @@ export const MessagesView: React.FC = () => {
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-neutral-400 truncate">
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
                       {conv.lastMessage?.text || conv.lastMessage?.content || 'Started a conversation'}
                     </p>
                   </div>
@@ -708,23 +734,26 @@ export const MessagesView: React.FC = () => {
 
       {/* Main Conversation Stream */}
       {activeConversation ? (
-        <div className="flex-1 flex flex-col h-full bg-neutral-950/40 min-w-0">
+        <div className="flex-1 flex flex-col h-full bg-neutral-50/70 dark:bg-black/40 min-w-0">
           {/* Header */}
-          <div className="h-14 px-6 border-b border-neutral-800/80 flex items-center justify-between bg-neutral-900/60 shrink-0">
+          <div className="h-14 px-6 border-b border-neutral-200 dark:border-neutral-800/80 flex items-center justify-between bg-white dark:bg-[#0e1117] shrink-0">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full bg-sky-500/20 text-sky-400 flex items-center justify-center font-bold text-sm">
-                {activeConversation.otherUser?.name?.[0]?.toUpperCase() || 'U'}
-              </div>
+              <Avatar
+                src={activeConversation.otherUser?.avatarUrl}
+                name={activeConversation.otherUser?.name || 'Classmate'}
+                size="sm"
+                showRoleBadge={false}
+              />
               <div>
-                <h3 className="text-xs font-bold text-neutral-100 flex items-center gap-1.5">
+                <h3 className="text-xs font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-1.5">
                   {activeConversation.otherUser?.name || 'Classmate'}
                   {(activeConversation.otherUser?.username === 'ai' || activeConversation.otherUser?.isAi) ? (
-                    <span className="text-[9px] bg-sky-500/10 text-sky-400 border border-sky-500/20 px-1.5 py-0.2 rounded-full font-bold flex items-center gap-1">
-                      <Sparkles className="w-2.5 h-2.5 text-sky-400" />
+                    <span className="text-[9px] bg-sky-500/10 text-sky-500 border border-sky-500/20 px-1.5 py-0.2 rounded-full font-bold flex items-center gap-1">
+                      <Sparkles className="w-2.5 h-2.5 text-sky-500" />
                       <span>{activeConversation.customAiSettings?.relationship || 'AI Companion'}</span>
                     </span>
                   ) : activeConversation.otherUser?.role === 'admin' ? (
-                    <span className="text-[9px] bg-amber-500/10 text-amber-400 border border-amber-500/20 px-1 py-0.2 rounded font-mono">
+                    <span className="text-[9px] bg-amber-500/10 text-amber-500 border border-amber-500/20 px-1 py-0.2 rounded font-mono">
                       Staff
                     </span>
                   ) : null}
@@ -732,33 +761,54 @@ export const MessagesView: React.FC = () => {
                 <p className="text-[10px] text-neutral-500 font-mono">
                   @{activeConversation.otherUser?.username}
                   {(activeConversation.otherUser?.username === 'ai' || activeConversation.otherUser?.isAi) && (
-                    <span className="ml-1.5 text-sky-400">· Always here for you</span>
+                    <span className="ml-1.5 text-sky-500">· Always here for you</span>
                   )}
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-2">
+              {!(activeConversation.otherUser?.username === 'ai' || activeConversation.otherUser?.isAi) && activeConversation.otherUser && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => startCall(activeConversation.otherUser)}
+                    className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
+                    title={`Voice call @${activeConversation.otherUser?.username}`}
+                  >
+                    <Phone className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Call</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openNewCallModal('group')}
+                    className="p-1.5 text-neutral-500 hover:text-sky-500 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                    title="Start Group Voice Call"
+                  >
+                    <Users className="w-4 h-4" />
+                  </button>
+                </>
+              )}
               {(activeConversation.otherUser?.username === 'ai' || activeConversation.otherUser?.isAi) && (
                 <button
                   onClick={() => setShowAiModal(true)}
-                  className="px-2.5 py-1 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 border border-sky-500/30 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 text-sky-500 border border-sky-500/30 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
                   title="Customize Name, Personality & Language"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-sky-400" />
+                  <Sparkles className="w-3.5 h-3.5 text-sky-500" />
                   <span>Customize AI</span>
                 </button>
               )}
               <button
                 onClick={() => selectConversation(activeConversation)}
-                className="p-1.5 text-neutral-400 hover:text-white rounded-lg hover:bg-neutral-800 transition cursor-pointer"
+                className="p-1.5 text-neutral-400 hover:text-neutral-900 dark:hover:text-white rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
                 title="Refresh messages"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
               </button>
               <button
                 onClick={handleClearConversation}
-                className="p-1.5 text-neutral-400 hover:text-amber-400 rounded-lg hover:bg-neutral-800 transition cursor-pointer"
+                className="p-1.5 text-neutral-400 hover:text-amber-500 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
                 title="Clear all messages in this conversation"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -799,10 +849,10 @@ export const MessagesView: React.FC = () => {
                     className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} space-y-1 group`}
                   >
                     <div
-                      className={`max-w-[70%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${
+                      className={`relative max-w-[70%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${
                         isMe
                           ? 'bg-sky-600 text-white rounded-br-xs'
-                          : 'bg-neutral-800 text-neutral-100 rounded-bl-xs'
+                          : 'bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 border border-neutral-200 dark:border-neutral-700/60 rounded-bl-xs'
                       }`}
                     >
                       {/* Quoted Reply Preview */}
@@ -839,50 +889,35 @@ export const MessagesView: React.FC = () => {
                         </div>
                       )}
 
-                      {/* Reaction Pills on Bubble */}
-                      {Array.isArray(msg.reactions) && msg.reactions.length > 0 && (() => {
-                        const reactionCounts: Record<string, number> = {};
-                        msg.reactions.forEach((r: any) => {
-                          if (r.emoji) reactionCounts[r.emoji] = (reactionCounts[r.emoji] || 0) + 1;
-                        });
-                        return (
-                          <div
-                            className={`flex items-center gap-1 mt-1.5 flex-wrap ${
-                              isMe ? 'justify-end' : 'justify-start'
-                            }`}
-                          >
-                            {Object.entries(reactionCounts).map(([emoji, count]) => {
-                              const isSelected = msg.reactions?.some((r: any) => {
-                                const uId = r.user?._id || r.user;
-                                return String(uId) === String(currentUser?._id) && r.emoji === emoji;
-                              });
-                              return (
-                                <button
-                                  key={emoji}
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleReact(msg._id, emoji);
-                                  }}
-                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium cursor-pointer transition select-none ${
-                                    isSelected
-                                      ? 'bg-sky-400/25 border border-sky-300 text-white font-bold ring-1 ring-sky-400/50'
-                                      : isMe
-                                      ? 'bg-sky-700/80 border border-sky-500/50 text-white/90 hover:bg-sky-700'
-                                      : 'bg-neutral-900/90 border border-neutral-700 text-neutral-300 hover:bg-neutral-800'
-                                  }`}
-                                  title={isSelected ? `Remove ${emoji}` : `React ${emoji}`}
-                                >
-                                  <span>{emoji}</span>
-                                  {count > 1 && (
-                                    <span className="text-[10px] font-bold opacity-80">{count}</span>
-                                  )}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        );
-                      })()}
+                      {/* WhatsApp-style Overlapping Reaction Badge + Picker */}
+                      {Array.isArray(msg.reactions) && msg.reactions.length > 0 && (
+                        <WhatsAppReactionsBadge
+                          reactions={msg.reactions}
+                          currentUserId={currentUser?._id}
+                          isMe={isMe}
+                          onClick={() =>
+                            setReactionModalData({
+                              isOpen: true,
+                              reactions: msg.reactions || [],
+                              messageId: msg._id,
+                            })
+                          }
+                        />
+                      )}
+                      {reactionPickerMsgId === msg._id && (
+                        <WhatsAppReactionPicker
+                          messageId={msg._id}
+                          isMe={isMe}
+                          currentUserReaction={
+                            msg.reactions?.find((r: any) => {
+                              const uId = r.user?._id || r.user;
+                              return String(uId) === String(currentUser?._id);
+                            })?.emoji
+                          }
+                          onReact={handleReact}
+                          onClose={() => setReactionPickerMsgId(null)}
+                        />
+                      )}
 
                       {/* Message Meta */}
                       <div
@@ -911,11 +946,21 @@ export const MessagesView: React.FC = () => {
                     </div>
 
                     {/* Reactions & Actions Floating Toolbar */}
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition px-1 relative">
+                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition px-1 relative pt-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setReactionPickerMsgId((prev) => (prev === msg._id ? null : msg._id))
+                        }
+                        className="text-neutral-400 hover:text-sky-500 p-1 rounded hover:bg-neutral-200 dark:hover:bg-neutral-800 transition cursor-pointer"
+                        title="Add reaction"
+                      >
+                        <Smile className="w-3.5 h-3.5" />
+                      </button>
                       <button
                         type="button"
                         onClick={() => handleStartReply(msg)}
-                        className="text-neutral-400 hover:text-sky-400 p-1 rounded hover:bg-neutral-800 transition cursor-pointer"
+                        className="text-neutral-400 hover:text-sky-500 p-1 rounded hover:bg-neutral-200 dark:hover:bg-neutral-800 transition cursor-pointer"
                         title="Reply to message"
                       >
                         <Reply className="w-3.5 h-3.5" />
@@ -923,40 +968,17 @@ export const MessagesView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleCopyMessage(msg)}
-                        className="text-neutral-400 hover:text-sky-400 p-1 rounded hover:bg-neutral-800 transition cursor-pointer"
+                        className="text-neutral-400 hover:text-sky-500 p-1 rounded hover:bg-neutral-200 dark:hover:bg-neutral-800 transition cursor-pointer"
                         title={copiedMsgId === msg._id ? "Copied!" : "Copy message"}
                       >
                         <Copy className="w-3.5 h-3.5" />
                       </button>
 
-                      {/* Quick Reaction Emojis */}
-                      <div className="flex items-center bg-neutral-900/90 border border-neutral-800 rounded-full px-1.5 py-0.5 gap-0.5 shadow-sm">
-                        {['👍', '❤️', '😂', '😮', '😢', '🔥'].map((emoji) => {
-                          const isSelected = msg.reactions?.some((r: any) => {
-                            const uId = r.user?._id || r.user;
-                            return String(uId) === String(currentUser?._id) && r.emoji === emoji;
-                          });
-                          return (
-                            <button
-                              key={emoji}
-                              type="button"
-                              onClick={() => handleReact(msg._id, emoji)}
-                              className={`text-xs hover:scale-130 active:scale-95 transition cursor-pointer px-1 py-0.5 rounded-full ${
-                                isSelected ? 'bg-sky-500/30 ring-1 ring-sky-400 scale-110' : 'hover:bg-neutral-800'
-                              }`}
-                              title={isSelected ? `Remove ${emoji}` : `React ${emoji}`}
-                            >
-                              {emoji}
-                            </button>
-                          );
-                        })}
-                      </div>
-
                       {canDelete && (
                         <button
                           type="button"
                           onClick={() => handleDeleteMessage(msg._id)}
-                          className="text-neutral-400 hover:text-rose-400 p-1 rounded hover:bg-rose-950/30 transition cursor-pointer ml-0.5"
+                          className="text-neutral-400 hover:text-rose-500 p-1 rounded hover:bg-rose-500/10 transition cursor-pointer ml-0.5"
                           title={isOtherAi && !isMe ? "Delete AI response" : "Delete message"}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -977,17 +999,17 @@ export const MessagesView: React.FC = () => {
           </div>
 
           {/* Composer Box */}
-          <div className="p-4 border-t border-neutral-800/80 bg-neutral-900/60 shrink-0 space-y-2">
+          <div className="p-4 border-t border-neutral-200 dark:border-neutral-800/80 bg-white dark:bg-[#0e1117] shrink-0 space-y-2">
             {/* Replying To Banner */}
             {replyingTo && (
-              <div className="flex items-center justify-between p-2.5 bg-neutral-950 border border-neutral-800 border-l-4 border-l-sky-500 rounded-xl text-xs">
+              <div className="flex items-center justify-between p-2.5 bg-neutral-100 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 border-l-4 border-l-sky-500 rounded-xl text-xs">
                 <div className="flex items-start gap-2 overflow-hidden">
-                  <CornerUpLeft className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
+                  <CornerUpLeft className="w-4 h-4 text-sky-500 shrink-0 mt-0.5" />
                   <div className="truncate">
-                    <p className="font-semibold text-sky-300 text-[11px]">
+                    <p className="font-semibold text-sky-600 dark:text-sky-300 text-[11px]">
                       Replying to {replyingTo.senderName}
                     </p>
-                    <p className="text-neutral-400 text-[11px] truncate">
+                    <p className="text-neutral-500 dark:text-neutral-400 text-[11px] truncate">
                       {replyingTo.text}
                     </p>
                   </div>
@@ -995,7 +1017,7 @@ export const MessagesView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setReplyingTo(null)}
-                  className="text-neutral-500 hover:text-white p-1 rounded-lg transition shrink-0 ml-2 cursor-pointer"
+                  className="text-neutral-400 hover:text-neutral-800 dark:hover:text-white p-1 rounded-lg transition shrink-0 ml-2 cursor-pointer"
                   title="Cancel reply"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -1005,17 +1027,17 @@ export const MessagesView: React.FC = () => {
 
             {/* Code Snippet Editor Drawer */}
             {showCodeEditor && (
-              <div className="p-3 bg-neutral-950 border border-neutral-800 rounded-xl space-y-2">
+              <div className="p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-neutral-300 flex items-center gap-1.5">
-                    <Code2 className="w-3.5 h-3.5 text-sky-400" />
+                  <span className="text-xs font-semibold text-neutral-700 dark:text-neutral-300 flex items-center gap-1.5">
+                    <Code2 className="w-3.5 h-3.5 text-sky-500" />
                     Attach Code Snippet
                   </span>
                   <div className="flex items-center gap-2">
                     <select
                       value={codeLang}
                       onChange={(e) => setCodeLang(e.target.value)}
-                      className="bg-neutral-900 border border-neutral-700 text-xs text-neutral-200 rounded-lg px-2 py-1"
+                      className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-xs text-neutral-800 dark:text-neutral-200 rounded-lg px-2 py-1"
                     >
                       {CODE_LANGUAGES.map((l) => (
                         <option key={l.value} value={l.value}>
@@ -1025,7 +1047,7 @@ export const MessagesView: React.FC = () => {
                     </select>
                     <button
                       onClick={() => setShowCodeEditor(false)}
-                      className="text-neutral-500 hover:text-white"
+                      className="text-neutral-400 hover:text-neutral-800 dark:hover:text-white cursor-pointer"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -1036,14 +1058,14 @@ export const MessagesView: React.FC = () => {
                   onChange={(e) => setCodeSnippet(e.target.value)}
                   placeholder="// Paste or write code snippet here..."
                   rows={4}
-                  className="w-full bg-neutral-900 border border-neutral-800 rounded-lg p-2.5 font-mono text-xs text-neutral-200 focus:outline-none focus:border-sky-500"
+                  className="w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg p-2.5 font-mono text-xs text-neutral-900 dark:text-neutral-200 focus:outline-none focus:border-sky-500"
                 />
               </div>
             )}
 
             {/* Quick Emoji Bar */}
             {showEmojiPicker && (
-              <div className="p-2 bg-neutral-950 border border-neutral-800 rounded-xl flex items-center gap-1 flex-wrap">
+              <div className="p-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl flex items-center gap-1 flex-wrap">
                 {QUICK_EMOJIS.map((emoji) => (
                   <button
                     key={emoji}
@@ -1052,7 +1074,7 @@ export const MessagesView: React.FC = () => {
                       setInputText((prev) => prev + emoji);
                       setShowEmojiPicker(false);
                     }}
-                    className="text-sm p-1.5 hover:bg-neutral-800 rounded-lg cursor-pointer transition hover:scale-110"
+                    className="text-sm p-1.5 hover:bg-neutral-200 dark:hover:bg-neutral-800 rounded-lg cursor-pointer transition hover:scale-110"
                   >
                     {emoji}
                   </button>
@@ -1065,8 +1087,8 @@ export const MessagesView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowCodeEditor((prev) => !prev)}
-                className={`p-2.5 rounded-xl border border-neutral-800 hover:border-sky-500/40 transition cursor-pointer ${
-                  showCodeEditor ? 'bg-sky-500/20 text-sky-400' : 'text-neutral-400 hover:text-sky-400'
+                className={`p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:border-sky-500/40 transition cursor-pointer ${
+                  showCodeEditor ? 'bg-sky-500/20 text-sky-500' : 'text-neutral-500 dark:text-neutral-400 hover:text-sky-500'
                 }`}
                 title="Attach Code Snippet"
               >
@@ -1076,8 +1098,8 @@ export const MessagesView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowEmojiPicker((prev) => !prev)}
-                className={`p-2.5 rounded-xl border border-neutral-800 hover:border-sky-500/40 transition cursor-pointer ${
-                  showEmojiPicker ? 'bg-sky-500/20 text-sky-400' : 'text-neutral-400 hover:text-sky-400'
+                className={`p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:border-sky-500/40 transition cursor-pointer ${
+                  showEmojiPicker ? 'bg-sky-500/20 text-sky-500' : 'text-neutral-500 dark:text-neutral-400 hover:text-sky-500'
                 }`}
                 title="Quick Emojis"
               >
@@ -1089,7 +1111,7 @@ export const MessagesView: React.FC = () => {
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 placeholder="Type a message... (Press Enter to send)"
-                className="flex-1 bg-neutral-950/80 border border-neutral-800 rounded-xl px-4 py-2.5 text-sm text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-sky-500"
+                className="flex-1 bg-neutral-100 dark:bg-neutral-950/80 border border-neutral-200 dark:border-neutral-800 rounded-xl px-4 py-2.5 text-sm text-neutral-900 dark:text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-sky-500"
               />
 
               <button
@@ -1105,9 +1127,9 @@ export const MessagesView: React.FC = () => {
         </div>
       ) : (
         <div className="flex-1 flex flex-col items-center justify-center text-center p-8 text-neutral-500 space-y-3">
-          <MessageSquare className="w-12 h-12 text-neutral-800" />
-          <h3 className="text-sm font-semibold text-neutral-300">Select or Start a Conversation</h3>
-          <p className="text-xs max-w-sm text-neutral-400">
+          <MessageSquare className="w-12 h-12 text-neutral-300 dark:text-neutral-800" />
+          <h3 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">Select or Start a Conversation</h3>
+          <p className="text-xs max-w-sm text-neutral-500 dark:text-neutral-400">
             Pick a conversation from the left sidebar or click below to message any enrolled course member.
           </p>
           <button
@@ -1125,30 +1147,30 @@ export const MessagesView: React.FC = () => {
 
       {/* New Chat Modal: Search real members from database */}
       {showNewChatModal && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-150">
-          <div className="bg-neutral-950 border border-neutral-800 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl flex flex-col max-h-[80vh]">
-            <div className="p-4 border-b border-neutral-800 flex items-center justify-between bg-neutral-900/60">
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <Users className="w-4 h-4 text-sky-400" />
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-[#121519] border border-neutral-200 dark:border-neutral-800 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl flex flex-col max-h-[80vh]">
+            <div className="p-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between bg-neutral-50 dark:bg-neutral-900/60">
+              <h3 className="text-sm font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                <Users className="w-4 h-4 text-sky-500" />
                 Start Chat with Course Member
               </h3>
               <button
                 onClick={() => setShowNewChatModal(false)}
-                className="text-neutral-400 hover:text-white"
+                className="text-neutral-400 hover:text-neutral-800 dark:hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-3 border-b border-neutral-800 bg-neutral-900/30">
+            <div className="p-3 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30">
               <div className="relative">
-                <Search className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" />
+                <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-2.5" />
                 <input
                   type="text"
                   value={memberSearch}
                   onChange={(e) => setMemberSearch(e.target.value)}
                   placeholder="Search students & instructors..."
-                  className="w-full bg-neutral-900 border border-neutral-700 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-sky-500"
+                  className="w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-xl pl-9 pr-3 py-1.5 text-xs text-neutral-900 dark:text-white placeholder-neutral-500 focus:outline-none focus:border-sky-500"
                   autoFocus
                 />
               </div>
@@ -1261,6 +1283,25 @@ export const MessagesView: React.FC = () => {
           }}
         />
       )}
+
+      {/* WhatsApp Reactions Detail Modal */}
+      <WhatsAppReactionsModal
+        isOpen={reactionModalData.isOpen}
+        onClose={() => setReactionModalData({ isOpen: false, reactions: [], messageId: null })}
+        reactions={reactionModalData.reactions}
+        currentUserId={currentUser?._id}
+        onRemoveReaction={() => {
+          if (reactionModalData.messageId) {
+            const myReaction = reactionModalData.reactions.find((r: any) => {
+              const uId = r.user?._id || r.user;
+              return String(uId) === String(currentUser?._id);
+            });
+            if (myReaction?.emoji) {
+              handleReact(reactionModalData.messageId, myReaction.emoji);
+            }
+          }
+        }}
+      />
     </div>
   );
 };

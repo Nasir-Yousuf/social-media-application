@@ -2,22 +2,29 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
-use super::lan::LanTransport;
-use super::ble::BleTransport;
+use super::lan::{LanPeerRecord, LanTransport};
+use super::ble::{BlePeerRecord, BleRadioStatus, BleTransport};
 use super::protocol::CFM1Frame;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MeshPeerInfo {
-    pub pubkey_hex: String,
-    pub nickname: String,
+    pub id: String,
+    pub name: String,
+    pub rssi: i16,
+    pub transport: String, // "BLE" | "LAN" | "WIFI_DIRECT"
+    pub last_seen: u64,
+    pub pubkey: String,
+    pub is_direct: bool,
     pub status: String, // "discovered", "verified", "blocked"
-    pub last_seen_ms: u64,
     pub hop_distance: u8,
-    pub reachability: String, // "lan", "ble", "relayed"
     pub safety_number: String,
+    pub ip: Option<String>,
+    pub port: Option<u16>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MeshStats {
     pub packets_sent: u64,
     pub packets_relayed: u64,
@@ -25,6 +32,8 @@ pub struct MeshStats {
     pub acks_verified: u64,
     pub dropped_invalid_signatures: u64,
     pub dropped_duplicates: u64,
+    pub bytes_sent: u64,
+    pub bytes_received: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -48,8 +57,12 @@ pub struct MeshRouter {
     pub my_nickname: String,
     pub relay_enabled: bool,
     pub battery_saver_mode: bool,
+    pub ble_status: BleRadioStatus,
+    pub lan_running: bool,
 
     pub peers: HashMap<String, MeshPeerInfo>,
+    pub lan_endpoints: HashMap<String, LanPeerRecord>,
+    pub ble_endpoints: HashMap<String, BlePeerRecord>,
     pub verified_peers: HashSet<String>,
     pub blocked_peers: HashSet<String>,
     pub seen_packets: HashSet<[u8; 16]>,
@@ -73,7 +86,11 @@ impl MeshRouter {
             my_nickname: nickname,
             relay_enabled: true,
             battery_saver_mode: false,
+            ble_status: BleRadioStatus::Initializing,
+            lan_running: false,
             peers: HashMap::new(),
+            lan_endpoints: HashMap::new(),
+            ble_endpoints: HashMap::new(),
             verified_peers: HashSet::new(),
             blocked_peers: HashSet::new(),
             seen_packets: HashSet::new(),
@@ -82,6 +99,84 @@ impl MeshRouter {
             peer_anomaly_scores: HashMap::new(),
             lan_transport: None,
             ble_transport: None,
+        }
+    }
+
+    pub fn upsert_ble_peer(&mut self, rec: BlePeerRecord) {
+        let key = if !rec.truncated_pubkey.is_empty() {
+            rec.truncated_pubkey.to_lowercase()
+        } else {
+            rec.peer_id.to_lowercase()
+        };
+        self.ble_endpoints.insert(key.clone(), rec.clone());
+
+        let existing = self.peers.get(&key).cloned();
+        let transport = if self.lan_endpoints.contains_key(&key) {
+            "LAN".to_string()
+        } else {
+            "BLE".to_string()
+        };
+
+        self.peers.insert(
+            key.clone(),
+            MeshPeerInfo {
+                id: rec.peer_id,
+                name: rec.nickname,
+                rssi: rec.rssi,
+                transport,
+                last_seen: rec.last_seen_ms,
+                pubkey: if !rec.truncated_pubkey.is_empty() {
+                    rec.truncated_pubkey
+                } else {
+                    existing.as_ref().map(|p| p.pubkey.clone()).unwrap_or_default()
+                },
+                is_direct: true,
+                status: existing.as_ref().map(|p| p.status.clone()).unwrap_or_else(|| "discovered".to_string()),
+                hop_distance: 0,
+                safety_number: existing.as_ref().map(|p| p.safety_number.clone()).unwrap_or_default(),
+                ip: existing.as_ref().and_then(|p| p.ip.clone()),
+                port: existing.as_ref().and_then(|p| p.port),
+            },
+        );
+    }
+
+    pub fn upsert_lan_peer(&mut self, rec: LanPeerRecord) {
+        let key = if !rec.pubkey_prefix.is_empty() {
+            rec.pubkey_prefix.to_lowercase()
+        } else {
+            rec.peer_id.to_lowercase()
+        };
+        self.lan_endpoints.insert(key.clone(), rec.clone());
+
+        let existing = self.peers.get(&key).cloned();
+        self.peers.insert(
+            key,
+            MeshPeerInfo {
+                id: rec.peer_id,
+                name: rec.nickname,
+                rssi: -40,
+                transport: "LAN".to_string(),
+                last_seen: rec.last_seen_ms,
+                pubkey: if !rec.pubkey_prefix.is_empty() {
+                    rec.pubkey_prefix
+                } else {
+                    existing.as_ref().map(|p| p.pubkey.clone()).unwrap_or_default()
+                },
+                is_direct: true,
+                status: existing.as_ref().map(|p| p.status.clone()).unwrap_or_else(|| "discovered".to_string()),
+                hop_distance: 0,
+                safety_number: existing.as_ref().map(|p| p.safety_number.clone()).unwrap_or_default(),
+                ip: Some(rec.ip),
+                port: Some(rec.port),
+            },
+        );
+    }
+
+    pub fn remove_ble_peer(&mut self, peer_id: &str) {
+        let key = peer_id.to_lowercase();
+        self.ble_endpoints.remove(&key);
+        if !self.lan_endpoints.contains_key(&key) {
+            self.peers.remove(&key);
         }
     }
 
@@ -109,11 +204,9 @@ impl MeshRouter {
             .unwrap_or_default()
             .as_millis() as u64;
 
-        // 1. Evict expired packets (>48 hours)
         let cutoff = now.saturating_sub(Self::MAX_SF_AGE_MS);
         self.store_and_forward_queue.retain(|p| p.created_at >= cutoff);
 
-        // 2. Enforce per-sender quota (max 50)
         let sender_count = self.store_and_forward_queue.iter()
             .filter(|p| p.sender_pubkey == frame.sender_pubkey)
             .count();
@@ -123,7 +216,6 @@ impl MeshRouter {
             }
         }
 
-        // 3. Enforce 25 MB buffer ceiling
         let raw_bytes = frame.serialize();
         let size_bytes = raw_bytes.len();
         let mut current_bytes: usize = self.store_and_forward_queue.iter().map(|p| p.size_bytes).sum();
@@ -152,11 +244,38 @@ impl MeshRouter {
         self.peers.values().cloned().collect()
     }
 
+    pub fn compute_transport_state_str(&self) -> &'static str {
+        if !self.peers.is_empty() {
+            "CONNECTED_PEERS"
+        } else if self.ble_status == BleRadioStatus::BluetoothOff && !self.lan_running {
+            "BLUETOOTH_OFF"
+        } else if self.ble_status == BleRadioStatus::Unsupported && !self.lan_running {
+            "UNSUPPORTED"
+        } else if self.ble_status == BleRadioStatus::Scanning {
+            "SCANNING"
+        } else {
+            "READY_OFFLINE"
+        }
+    }
+
     pub fn get_diagnostics(&self) -> serde_json::Value {
         let total_bytes: usize = self.store_and_forward_queue.iter().map(|p| p.size_bytes).sum();
         let total_mb = (total_bytes as f64 / (1024.0 * 1024.0) * 100.0).round() / 100.0;
 
         serde_json::json!({
+            "running": true,
+            "transportState": self.compute_transport_state_str(),
+            "bleStatus": self.ble_status.as_str(),
+            "bleAvailable": self.ble_status != BleRadioStatus::Unsupported && self.ble_status != BleRadioStatus::BluetoothOff,
+            "lanRunning": self.lan_running,
+            "batterySaver": self.battery_saver_mode,
+            "relayEnabled": self.relay_enabled,
+            "activePeersCount": self.peers.len(),
+            "storedPacketsCount": self.store_and_forward_queue.len(),
+            "packetsForwarded": self.stats.packets_relayed,
+            "packetsDropped": self.stats.dropped_invalid_signatures + self.stats.dropped_duplicates,
+            "bytesReceived": self.stats.bytes_received,
+            "bytesSent": self.stats.bytes_sent,
             "stats": self.stats,
             "peersCount": self.peers.len(),
             "storeForward": {
@@ -166,9 +285,7 @@ impl MeshRouter {
                 "maxMB": 25.0,
                 "maxAgeHours": 48,
                 "maxPerSender": Self::MAX_PER_SENDER
-            },
-            "batterySaverMode": self.battery_saver_mode,
-            "relayEnabled": self.relay_enabled
+            }
         })
     }
 }

@@ -203,15 +203,28 @@ export const NotificationProvider = ({ children }) => {
             } else if (latestUnreadNotif.type === 'typing_challenge_result') {
               notifText = `🏆 ${senderName} completed your Highway Supercar Race duel!`;
               targetUrl = '/typing?theme=race';
+            } else if (latestUnreadNotif.type === 'race_room_invite') {
+              const rCode = latestUnreadNotif.raceRoomCode || '';
+              notifText = `🏎️ ${senderName} invited you to join 3D Race Room ${rCode}!`;
+              targetUrl = rCode ? `/typing?room=${encodeURIComponent(rCode)}` : '/typing';
             }
 
-            const isRaceChallenge = latestUnreadNotif.type === 'typing_challenge';
+            const isRaceChallenge =
+              latestUnreadNotif.type === 'typing_challenge' ||
+              latestUnreadNotif.type === 'race_room_invite';
             const isPostAlert = latestUnreadNotif.type === 'new_post' || latestUnreadNotif.type === 'announcement';
             const hasPostLink = Boolean(latestUnreadNotif.post?._id || latestUnreadNotif.post);
 
             showToast(notifText, 'info', {
               avatarUrl: latestUnreadNotif.sender?.avatarUrl,
-              actionLabel: isRaceChallenge ? 'RACE NOW 🏎️' : (isPostAlert && hasPostLink ? 'VIEW POST' : undefined),
+              actionLabel:
+                latestUnreadNotif.type === 'race_room_invite'
+                  ? 'JOIN ROOM 🏎️'
+                  : isRaceChallenge
+                  ? 'RACE NOW 🏎️'
+                  : isPostAlert && hasPostLink
+                  ? 'VIEW POST'
+                  : undefined,
               actionOnClick: () => {
                 navigate(targetUrl);
               },
@@ -446,15 +459,27 @@ export const NotificationProvider = ({ children }) => {
         } else if (incoming.type === 'typing_challenge_result') {
           notifText = `🏆 ${senderName} completed your Highway Supercar Race duel!`;
           targetUrl = '/typing?theme=race';
+        } else if (incoming.type === 'race_room_invite') {
+          const rCode = incoming.raceRoomCode || '';
+          notifText = `🏎️ ${senderName} invited you to join 3D Race Room ${rCode}!`;
+          targetUrl = rCode ? `/typing?room=${encodeURIComponent(rCode)}` : '/typing';
         }
 
-        const isRaceChallenge = incoming.type === 'typing_challenge';
+        const isRaceChallenge =
+          incoming.type === 'typing_challenge' || incoming.type === 'race_room_invite';
         const isPostAlert = incoming.type === 'new_post' || incoming.type === 'announcement';
         const hasPostLink = Boolean(incoming.post?._id || incoming.post);
 
         showToast(notifText, 'info', {
           avatarUrl: incoming.sender?.avatarUrl,
-          actionLabel: isRaceChallenge ? 'RACE NOW 🏎️' : (isPostAlert && hasPostLink ? 'VIEW POST' : undefined),
+          actionLabel:
+            incoming.type === 'race_room_invite'
+              ? 'JOIN ROOM 🏎️'
+              : isRaceChallenge
+              ? 'RACE NOW 🏎️'
+              : isPostAlert && hasPostLink
+              ? 'VIEW POST'
+              : undefined,
           actionOnClick: () => {
             navigate(targetUrl);
           },

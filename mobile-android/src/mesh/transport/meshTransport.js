@@ -1,5 +1,6 @@
 import socketService from '../../services/socket';
 import bleMeshBridge from './bleMeshBridge';
+import meshIdentityService from '../identity/meshIdentityService.js';
 
 export const TransportState = {
   INITIALIZING: 'INITIALIZING',
@@ -45,7 +46,16 @@ class MeshTransportManager {
         this.notifyState();
       });
 
-      bleMeshBridge.start().catch(() => {});
+      const btEnabled = await bleMeshBridge.isBluetoothEnabled();
+      if (!btEnabled) {
+        this.isBluetoothEnabled = false;
+        this.currentState = TransportState.BLUETOOTH_OFF;
+        this.notifyState();
+      }
+
+      const id = await meshIdentityService.getOrCreateIdentity().catch(() => null);
+      const nodeId = id?.publicKeyHex ? id.publicKeyHex.slice(0, 8) : '';
+      bleMeshBridge.start(nodeId, id?.publicKeyHex || '').catch(() => {});
 
       // 2. Bind local Wi-Fi / socket transport for dual-layer fallback
       if (!this.isSocketBound) {

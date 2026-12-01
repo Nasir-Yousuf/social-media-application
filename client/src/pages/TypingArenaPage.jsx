@@ -26,6 +26,7 @@ import RacingDashboard from '../components/typing/racing/RacingDashboard';
 import RacingArenaScreen from '../components/typing/racing/RacingArenaScreen';
 import GarageView from '../components/typing/racing/GarageView';
 import ArcadeLab from '../components/typing/racing/ArcadeLab';
+import RacingLeaderboardPanel from '../components/typing/racing/RacingLeaderboardPanel';
 import {
   generateWords,
   calculateWpm,
@@ -51,19 +52,20 @@ import { useNotifications } from '../context/NotificationContext';
 import { useConfirm } from '../context/ConfirmContext';
 
 export const TypingArenaPage = () => {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const searchParamsString = searchParams.toString();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, token, isAuthenticated, loginGuest } = useAuth();
   const { showToast } = useNotifications();
   const { confirm } = useConfirm();
 
   // Multi-theme Arena State ('racing_hub' | 'race' | 'garage' | 'arcade' | 'classic' | 'leaderboard' | 'game' | 'hacker' | 'zen')
   const [arenaTheme, setArenaThemeState] = useState(() => {
+    const roomParam = searchParams.get('room');
     const duelWith = searchParams.get('duelWith') || searchParams.get('raceInvite');
     const themeParam = searchParams.get('theme');
     const challengeId = searchParams.get('challengeId');
-    if (duelWith || themeParam === 'race' || challengeId) return 'race';
+    if (roomParam || duelWith || themeParam === 'race' || challengeId) return 'race';
     if (themeParam && ['racing_hub', 'race', 'leaderboard', 'garage', 'arcade', 'classic', 'game', 'hacker', 'zen'].includes(themeParam)) {
       return themeParam;
     }
@@ -72,7 +74,31 @@ export const TypingArenaPage = () => {
     return saved;
   });
 
+  const [raceSessionRequest, setRaceSessionRequest] = useState(() => {
+    const roomParam = searchParams.get('room');
+    if (roomParam) {
+      return { type: 'room', roomCode: roomParam.trim().toUpperCase(), nonce: Date.now() };
+    }
+    return null;
+  });
+
+  const startRaceSession = useCallback((config) => {
+    setRaceSessionRequest({ ...config, nonce: Date.now() });
+    setArenaThemeState('race');
+    localStorage.setItem('typing_arena_theme', 'race');
+  }, []);
+
   const setArenaTheme = (theme) => {
+    if (theme === 'race' && !raceSessionRequest && !searchParams.get('room')) {
+      startRaceSession({
+        type: 'practice',
+        mode: 'words_100',
+        difficulty: 'intermediate',
+        trackTheme: 'neon_coast',
+        aiBotCount: 1,
+      });
+      return;
+    }
     setArenaThemeState(theme);
     localStorage.setItem('typing_arena_theme', theme);
   };
@@ -146,12 +172,22 @@ export const TypingArenaPage = () => {
     return null;
   });
 
-  // Handle direct race duel query params or mode links
+  // Handle direct race room invite (?room=ROOMCODE), duel query params, or mode links
   useEffect(() => {
-    const duelWith = searchParams.get('duelWith') || searchParams.get('raceInvite');
-    const themeParam = searchParams.get('theme');
-    if (duelWith) {
-      const carParam = searchParams.get('car') || 'street_phantom';
+    const params = new URLSearchParams(searchParamsString);
+    const roomParam = params.get('room');
+    const duelWith = params.get('duelWith') || params.get('raceInvite');
+    const themeParam = params.get('theme');
+
+    if (roomParam) {
+      const cleanCode = roomParam.trim().toUpperCase();
+      setRaceSessionRequest((prev) =>
+        prev?.roomCode === cleanCode ? prev : { type: 'room', roomCode: cleanCode, nonce: Date.now() }
+      );
+      setArenaThemeState('race');
+      localStorage.setItem('typing_arena_theme', 'race');
+    } else if (duelWith) {
+      const carParam = params.get('car') || 'street_phantom';
       const catalogCar = CAR_CATALOG.find((c) => c.id === carParam) || CAR_CATALOG[2];
       setRaceRival({
         username: duelWith,
@@ -165,7 +201,7 @@ export const TypingArenaPage = () => {
       });
       setArenaThemeState('race');
       localStorage.setItem('typing_arena_theme', 'race');
-    } else if (themeParam && ['racing_hub', 'race', 'garage', 'arcade', 'classic', 'game', 'hacker', 'zen'].includes(themeParam)) {
+    } else if (themeParam && ['racing_hub', 'race', 'leaderboard', 'garage', 'arcade', 'classic', 'game', 'hacker', 'zen'].includes(themeParam)) {
       setArenaThemeState(themeParam);
       localStorage.setItem('typing_arena_theme', themeParam);
     }
@@ -947,19 +983,22 @@ export const TypingArenaPage = () => {
       return;
     }
     try {
+      const rankNum = raceData.rank || raceData.position || 1;
+      const wpmVal = Math.round(raceData.wpm || 0);
+      const accVal = raceData.accuracy ?? 98;
       const shareText =
         raceData.text ||
-        `🏎️ Just finished a Typing Arena Race!\n\n⚡ ${raceData.wpm} WPM • ${raceData.accuracy || 98}% Accuracy\n🏆 #${raceData.position || 1} in ${raceData.carName || 'Shadow V12'}\n\nBeat my score in the Typing Arena!`;
+        `🏁 Finished #${rankNum} in Clearfeed 3D Typing Arena!\n\n⚡ ${wpmVal} WPM • ${accVal}% Accuracy\n\nCome race me at clearfeed-web.vercel.app/typing!`;
       await api.post('/posts', {
         content: shareText,
         visibility: 'public',
         replyPolicy: 'everyone',
       });
-      showToast('🏎️ Racing achievement shared to Clearfeed feed!', 'success');
-      navigate('/feed');
+      showToast('🏁 Racing result shared to Clearfeed feed!', 'success');
+      navigate('/');
     } catch (err) {
       console.warn('Failed to share race to feed:', err);
-      showToast('Race recorded! Feed share queued.', 'info');
+      showToast('Race recorded! Feed share unavailable right now.', 'info');
     }
   };
 
@@ -995,7 +1034,7 @@ export const TypingArenaPage = () => {
     <div
       className={`mx-auto font-sans transition-all duration-300 w-full ${
         arenaTheme === 'race'
-          ? 'max-w-[1520px] px-2 sm:px-4 py-1.5 h-[calc(100vh-80px)] flex flex-col justify-start overflow-hidden'
+          ? 'max-w-[1520px] px-2 sm:px-4 py-2 min-h-[calc(100vh-80px)] flex flex-col justify-start'
           : arenaTheme === 'racing_hub'
           ? 'max-w-[1520px] px-4 sm:px-6 py-6'
           : arenaTheme === 'game'
@@ -1058,44 +1097,68 @@ export const TypingArenaPage = () => {
         </div>
       )}
 
-      {/* 1. Racing Arena Hub (Image 2) */}
+      {/* 1. 3D Racing Arena Landing Hub */}
       {arenaTheme === 'racing_hub' && (
         <RacingDashboard
-          onStartRace={(racer) => {
-            if (racer) setRaceRival(racer);
-            setArenaTheme('race');
-          }}
-          onSelectMode={(m) => {
-            if (m === 'racing') setArenaTheme('race');
-            else if (m === 'arcade' || m === 'mood') setArenaTheme('arcade');
-            else if (m === 'classic') setArenaTheme('classic');
-          }}
-          onOpenArcadeGame={() => setArenaTheme('arcade')}
-          onOpenClassic={() => setArenaTheme('classic')}
-          onSharePost={handleShareRacingPost}
           currentUser={user}
+          isAuthenticated={isAuthenticated}
+          onStartSession={startRaceSession}
+          onOpenGarage={() => setArenaTheme('garage')}
+          onOpenLeaderboard={() => setArenaTheme('leaderboard')}
         />
       )}
 
-      {/* 2. Live 2.5D Highway Supercar Race (Image 1) */}
+      {/* 2. Live 3D Multiplayer Typing Race & Lobby */}
       {arenaTheme === 'race' && (
         <RacingArenaScreen
-          onExit={() => {
+          sessionRequest={raceSessionRequest}
+          currentUser={user}
+          token={token}
+          isAuthenticated={isAuthenticated}
+          onLoginGuest={loginGuest}
+          onBackToHub={() => {
             setRaceRival(null);
+            setRaceSessionRequest(null);
+            if (searchParams.get('room')) {
+              const next = new URLSearchParams(searchParams);
+              next.delete('room');
+              setSearchParams(next, { replace: true });
+            }
             setArenaTheme('racing_hub');
             fetchLeaderboard();
           }}
-          onShareRace={handleShareRacingPost}
-          onFinishRace={handleFinishRace}
-          currentUser={user}
-          initialRival={raceRival}
-          initialText={Array.isArray(words) && words.length > 0 ? words.slice(0, 35).join(' ') : undefined}
+          onShareResult={handleShareRacingPost}
+          onRoomCodeChange={(code) => {
+            const currentParam = searchParams.get('room');
+            if (code && currentParam !== code) {
+              const next = new URLSearchParams(searchParams);
+              next.set('room', code);
+              setSearchParams(next, { replace: true });
+            } else if (!code && currentParam) {
+              const next = new URLSearchParams(searchParams);
+              next.delete('room');
+              setSearchParams(next, { replace: true });
+            }
+          }}
         />
       )}
 
-      {/* 3. Dedicated Garage View */}
+      {/* 3. Dedicated 3D Car Garage View */}
       {arenaTheme === 'garage' && (
-        <GarageView onBack={() => setArenaTheme('racing_hub')} currentUser={user} />
+        <GarageView
+          currentUser={user}
+          isAuthenticated={isAuthenticated}
+          onBackToHub={() => setArenaTheme('racing_hub')}
+          onStartRace={() =>
+            startRaceSession({
+              type: 'practice',
+              mode: 'words_100',
+              difficulty: 'intermediate',
+              trackTheme: 'neon_coast',
+              aiBotCount: 1,
+            })
+          }
+        />
       )}
 
       {/* 4. Arcade Lab / Mood Mini-Games (Typing Cricket & Word Rush) */}
@@ -1105,7 +1168,16 @@ export const TypingArenaPage = () => {
 
       {/* 5. Leaderboard Standalone Championship View */}
       {arenaTheme === 'leaderboard' && (
-        <div className="space-y-4">
+        <div className="space-y-6">
+          <RacingLeaderboardPanel
+            onPlayRace={() =>
+              startRaceSession({
+                type: 'quick_match',
+                mode: 'words_100',
+                difficulty: 'intermediate',
+              })
+            }
+          />
           <TypingLeaderboard
             onChallengeGhost={handleChallengeGhost}
             currentSessionDuration={duration}

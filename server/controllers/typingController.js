@@ -447,9 +447,19 @@ exports.getProfile = async (req, res) => {
         currentRank: 'Novice',
         badges: ['⌨️ Keyboard Initiate'],
         recentScores: [],
+        totalRaces: 0,
+        totalWins: 0,
+        highestRaceWpm: 0,
+        avgRaceWpm: 0,
+        avgRaceAccuracy: 0,
+        currentWinStreak: 0,
+        bestWinStreak: 0,
+        level: 1,
+        achievements: [],
       };
     }
 
+    const { serializeRacingProfile } = require('./raceController');
     return res.status(200).json({
       user: {
         _id: targetUser._id,
@@ -459,6 +469,7 @@ exports.getProfile = async (req, res) => {
         role: targetUser.role,
       },
       profile,
+      racingProfile: serializeRacingProfile(profile, targetUser),
     });
   } catch (err) {
     console.error('getProfile error:', err);

@@ -1,14 +1,13 @@
 /**
  * Clearfeed Native Windows Desktop Tauri 2 Mesh Bridge
- * 
- * Directly bridges the web interface with the native Tokio TCP/UDP & WinRT BLE
- * mesh daemon running in Rust when on Windows, or smoothly falls back to the
- * in-browser LAN transport.
+ *
+ * Bridges the Desktop UI / MeshRouter with the native Rust WinRT BLE (Dual-Role)
+ * and Tokio TCP/UDP LAN mesh daemon running in Tauri.
  */
 
 import { isTauri } from '../../services/secureStorage';
-import { MeshEnvelope } from '../protocol/wireProtocol';
 import desktopLanTransport from './lanTransport';
+import { bytesToHex, hexToBytes } from '@clearfeed/mesh-core';
 
 export interface NativeMeshPeer {
   id: string;
@@ -18,10 +17,16 @@ export interface NativeMeshPeer {
   lastSeen: number;
   pubkey: string;
   isDirect: boolean;
+  ip?: string | null;
+  port?: number | null;
 }
 
 export interface NativeMeshDiagnostics {
   running: boolean;
+  transportState?: string;
+  bleStatus?: string;
+  bleAvailable?: boolean;
+  lanRunning?: boolean;
   batterySaver: boolean;
   relayEnabled: boolean;
   activePeersCount: number;
@@ -32,13 +37,26 @@ export interface NativeMeshDiagnostics {
   bytesSent: number;
 }
 
+export interface NativePacketEvent {
+  transport: 'BLE' | 'LAN';
+  peerId: string;
+  bytesHex: string;
+}
+
 type PeerListener = (peers: NativeMeshPeer[]) => void;
-type MessageListener = (msg: any) => void;
+type PacketListener = (bytes: Uint8Array, meta: { transport: string; peerId: string }) => void;
+type TransportStateListener = (info: {
+  state: string;
+  bleStatus?: string;
+  lanRunning?: boolean;
+  peersCount?: number;
+}) => void;
 type AckListener = (ack: { packetId: string; recipientPubkey: string; timestamp: number }) => void;
 
 class TauriMeshBridge {
   private peerListeners: Set<PeerListener> = new Set();
-  private messageListeners: Set<MessageListener> = new Set();
+  private packetListeners: Set<PacketListener> = new Set();
+  private stateListeners: Set<TransportStateListener> = new Set();
   private ackListeners: Set<AckListener> = new Set();
   private unlistenFunctions: Array<() => void> = [];
   private isInitialized = false;
@@ -48,7 +66,6 @@ class TauriMeshBridge {
     this.isInitialized = true;
 
     if (!isTauri()) {
-      // Running in standard browser or preview mode
       desktopLanTransport.onPeers((lanPeers) => {
         const mapped: NativeMeshPeer[] = lanPeers.map((p) => ({
           id: p.peerId,
@@ -74,16 +91,33 @@ class TauriMeshBridge {
       });
       this.unlistenFunctions.push(unlistenPeer);
 
-      const unlistenMsg = await listen<any>('mesh://message-received', (event) => {
+      const unlistenPacket = await listen<NativePacketEvent>('mesh://packet-received', (event) => {
+        if (event.payload?.bytesHex) {
+          try {
+            const bytes = hexToBytes(event.payload.bytesHex);
+            for (const l of this.packetListeners) {
+              try {
+                l(bytes, {
+                  transport: event.payload.transport,
+                  peerId: event.payload.peerId,
+                });
+              } catch {}
+            }
+          } catch {}
+        }
+      });
+      this.unlistenFunctions.push(unlistenPacket);
+
+      const unlistenState = await listen<any>('mesh://transport-state', (event) => {
         if (event.payload) {
-          for (const l of this.messageListeners) {
+          for (const l of this.stateListeners) {
             try {
               l(event.payload);
             } catch {}
           }
         }
       });
-      this.unlistenFunctions.push(unlistenMsg);
+      this.unlistenFunctions.push(unlistenState);
 
       const unlistenAck = await listen<{ packetId: string; recipientPubkey: string; timestamp: number }>(
         'mesh://ack-received',
@@ -104,6 +138,9 @@ class TauriMeshBridge {
   }
 
   public async startMesh(config?: {
+    nickname?: string;
+    pubkeyHex?: string;
+    secretKeyHex?: string;
     listenPort?: number;
     enableBle?: boolean;
     enableLan?: boolean;
@@ -112,18 +149,27 @@ class TauriMeshBridge {
   }): Promise<boolean> {
     await this.initialize();
     if (!isTauri()) {
-      await desktopLanTransport.start();
+      await desktopLanTransport.start(
+        config?.nickname,
+        config?.pubkeyHex?.slice(0, 16),
+        config?.listenPort ?? 49152
+      );
       return true;
     }
 
     try {
       const { invoke } = await import('@tauri-apps/api/core');
       return await invoke<boolean>('mesh_start', {
-        listenPort: config?.listenPort ?? 49152,
-        enableBle: config?.enableBle ?? true,
-        enableLan: config?.enableLan ?? true,
-        batterySaver: config?.batterySaver ?? false,
-        relayEnabled: config?.relayEnabled ?? true,
+        config: {
+          nickname: config?.nickname,
+          pubkeyHex: config?.pubkeyHex,
+          secretKeyHex: config?.secretKeyHex,
+          listenPort: config?.listenPort ?? 49152,
+          enableBle: config?.enableBle ?? true,
+          enableLan: config?.enableLan ?? true,
+          batterySaver: config?.batterySaver ?? false,
+          relayEnabled: config?.relayEnabled ?? true,
+        },
       });
     } catch (err) {
       console.error('[TauriMeshBridge] mesh_start failed:', err);
@@ -133,7 +179,7 @@ class TauriMeshBridge {
 
   public async stopMesh(): Promise<boolean> {
     if (!isTauri()) {
-      await desktopLanTransport.stop();
+      desktopLanTransport.stop();
       return true;
     }
 
@@ -143,6 +189,25 @@ class TauriMeshBridge {
     } catch (err) {
       console.error('[TauriMeshBridge] mesh_stop failed:', err);
       return false;
+    }
+  }
+
+  public async sendPacketBytes(
+    payloadBytes: Uint8Array,
+    targetPeerId?: string
+  ): Promise<{ success: boolean; sentLanTargets?: number; sentBleTargets?: number }> {
+    if (!isTauri()) {
+      return { success: false };
+    }
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      return await invoke('mesh_send_packet', {
+        targetPeerId: targetPeerId || null,
+        payloadHex: bytesToHex(payloadBytes),
+      });
+    } catch (err) {
+      console.warn('[TauriMeshBridge] mesh_send_packet warning:', err);
+      return { success: false };
     }
   }
 
@@ -161,7 +226,7 @@ class TauriMeshBridge {
       return await invoke<string>('mesh_send_message', {
         recipientPubkey,
         text,
-        ttl: ttl ?? 3,
+        ttl: ttl ?? 5,
         priority: priority ?? 1,
       });
     } catch (err) {
@@ -196,6 +261,9 @@ class TauriMeshBridge {
     if (!isTauri()) {
       return {
         running: true,
+        transportState: 'READY_OFFLINE',
+        bleAvailable: false,
+        lanRunning: true,
         batterySaver: false,
         relayEnabled: true,
         activePeersCount: desktopLanTransport.getPeers().length,
@@ -241,9 +309,14 @@ class TauriMeshBridge {
     return () => this.peerListeners.delete(listener);
   }
 
-  public onMessage(listener: MessageListener): () => void {
-    this.messageListeners.add(listener);
-    return () => this.messageListeners.delete(listener);
+  public onPacket(listener: PacketListener): () => void {
+    this.packetListeners.add(listener);
+    return () => this.packetListeners.delete(listener);
+  }
+
+  public onTransportState(listener: TransportStateListener): () => void {
+    this.stateListeners.add(listener);
+    return () => this.stateListeners.delete(listener);
   }
 
   public onAck(listener: AckListener): () => void {

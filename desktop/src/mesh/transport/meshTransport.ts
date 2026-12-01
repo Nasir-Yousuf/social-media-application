@@ -1,6 +1,10 @@
 import { MeshEnvelope } from '../protocol/wireProtocol';
+import { envelopeToCFM1Bytes, decodeInboundBytesToEnvelope } from '../protocol/cfm1Codec';
 import socketService from '../../services/socket';
-import desktopLanTransport, { CFM1_LAN_PORT, CFM1_MDNS_SERVICE_TYPE } from './lanTransport';
+import { isTauri } from '../../services/secureStorage';
+import meshStorage from '../storage/meshStorage';
+import tauriMeshBridge from './tauriMeshBridge';
+import desktopLanTransport from './lanTransport';
 
 export enum TransportState {
   INITIALIZING = 'INITIALIZING',
@@ -19,7 +23,8 @@ class DesktopMeshTransportManager {
   private packetListeners: Set<(envelope: MeshEnvelope) => void> = new Set();
   private broadcastChannel: BroadcastChannel | null = null;
   private isSocketBound = false;
-  private lanPeerCount = 0;
+  private isNativeBound = false;
+  private peerCount = 0;
 
   constructor() {
     if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
@@ -33,34 +38,25 @@ class DesktopMeshTransportManager {
       } catch {}
     }
 
-    try {
-      if (!this.isSocketBound) {
-        this.isSocketBound = true;
-        socketService.on('mesh:packet', (envelope: MeshEnvelope) => {
-          if (envelope && envelope.magic === 'CFM1') {
-            this.emitIncomingPacket(envelope);
-          }
-        });
-      }
-    } catch {}
-
-    // Integrate High-Speed LAN Transport
+    // Listen to local JS LAN transport fallback
     desktopLanTransport.onPacket((envelope: MeshEnvelope) => {
       this.emitIncomingPacket(envelope);
     });
 
     desktopLanTransport.onPeers((peers) => {
-      this.lanPeerCount = peers.length;
-      if (this.lanPeerCount > 0) {
-        this.currentState = TransportState.CONNECTED_PEERS;
-      } else if (this.currentState === TransportState.CONNECTED_PEERS) {
-        this.currentState = TransportState.READY_OFFLINE;
+      if (!isTauri()) {
+        this.peerCount = peers.length;
+        this.currentState = this.peerCount > 0 ? TransportState.CONNECTED_PEERS : TransportState.READY_OFFLINE;
+        this.notifyState();
       }
-      this.notifyState();
     });
   }
 
-  public async initialize(): Promise<void> {
+  public async initialize(identity?: {
+    nickname?: string;
+    publicKeyHex?: string;
+    secretKeyHex?: string;
+  }): Promise<void> {
     try {
       if (!this.isSocketBound) {
         this.isSocketBound = true;
@@ -70,15 +66,57 @@ class DesktopMeshTransportManager {
           }
         });
       }
-      try {
-        socketService.connect();
-      } catch (err: any) {
-        console.warn('[DesktopMeshTransport] Socket connect notice:', err?.message);
+
+      // 1. Native Windows Tauri WinRT BLE + Tokio LAN Mesh Daemon
+      if (isTauri()) {
+        if (!this.isNativeBound) {
+          this.isNativeBound = true;
+
+          tauriMeshBridge.onPacket((bytes) => {
+            const envelope = decodeInboundBytesToEnvelope(bytes);
+            if (envelope) {
+              this.emitIncomingPacket(envelope);
+            }
+          });
+
+          tauriMeshBridge.onPeers((nativePeers) => {
+            this.peerCount = nativePeers.length;
+            if (this.peerCount > 0) {
+              this.currentState = TransportState.CONNECTED_PEERS;
+            }
+            this.notifyState();
+          });
+
+          tauriMeshBridge.onTransportState((info) => {
+            if (info?.state && info.state in TransportState) {
+              this.currentState = info.state as TransportState;
+              this.notifyState();
+            }
+          });
+        }
+
+        const id = identity || (await meshStorage.loadIdentity());
+        await tauriMeshBridge.startMesh({
+          nickname: id?.nickname,
+          pubkeyHex: id?.publicKeyHex,
+          secretKeyHex: id?.secretKeyHex,
+          enableBle: true,
+          enableLan: true,
+        });
+
+        const diag = await tauriMeshBridge.getDiagnostics();
+        if (diag?.transportState && diag.transportState in TransportState) {
+          this.currentState = diag.transportState as TransportState;
+        } else {
+          this.currentState = this.peerCount > 0 ? TransportState.CONNECTED_PEERS : TransportState.READY_OFFLINE;
+        }
+        this.notifyState();
+        return;
       }
 
+      // 2. Non-Tauri browser/preview fallback
       await desktopLanTransport.start();
-
-      this.currentState = this.lanPeerCount > 0 ? TransportState.CONNECTED_PEERS : TransportState.READY_OFFLINE;
+      this.currentState = this.peerCount > 0 ? TransportState.CONNECTED_PEERS : TransportState.READY_OFFLINE;
       this.notifyState();
     } catch {
       this.currentState = TransportState.UNSUPPORTED;
@@ -120,49 +158,73 @@ class DesktopMeshTransportManager {
     }
   }
 
+  private async transmitNative(envelope: MeshEnvelope, targetPeerPubkey?: string): Promise<boolean> {
+    if (!isTauri()) return false;
+    try {
+      const id = await meshStorage.loadIdentity();
+      if (!id?.secretKeyHex) return false;
+      const frameBytes = envelopeToCFM1Bytes(envelope, id.secretKeyHex);
+      const targetPrefix = targetPeerPubkey ? targetPeerPubkey.slice(0, 16) : undefined;
+      const res = await tauriMeshBridge.sendPacketBytes(frameBytes, targetPrefix);
+      return Boolean(res.success);
+    } catch (err: any) {
+      console.warn('[DesktopMeshTransport] Native BLE/LAN transmit warning:', err?.message);
+      return false;
+    }
+  }
+
   public async broadcastPacket(envelope: MeshEnvelope): Promise<boolean> {
+    let sent = false;
+
+    // 1. Native WinRT Bluetooth LE + Tokio LAN (works 100% with Wi-Fi OFF)
+    if (await this.transmitNative(envelope)) {
+      sent = true;
+    }
+
+    // 2. Local window BroadcastChannel
     if (this.broadcastChannel) {
       try {
         this.broadcastChannel.postMessage(envelope);
+        sent = true;
       } catch {}
     }
-    try {
-      socketService.emit('mesh:packet', envelope);
-    } catch (err: any) {
-      console.warn('[DesktopMeshTransport] Socket emit warning:', err?.message);
-    }
 
-    // High-speed LAN transmission to local subnet peers
+    // 3. Socket.io relay when online
     try {
-      const diag = desktopLanTransport.getDiagnostics();
-      for (const peer of diag.connectedLanPeers) {
-        desktopLanTransport.sendTcpFrame(peer.ip, peer.port, envelope).catch(() => {});
+      if (socketService.isConnected) {
+        socketService.emit('mesh:packet', envelope);
+        sent = true;
       }
     } catch {}
 
-    return true;
+    return sent;
   }
 
-  public async sendDirect(_peerPubkey: string, envelope: MeshEnvelope): Promise<boolean> {
+  public async sendDirect(peerPubkey: string, envelope: MeshEnvelope): Promise<boolean> {
+    if (isTauri()) {
+      await this.transmitNative(envelope, peerPubkey);
+    }
     return this.broadcastPacket(envelope);
   }
 
   public getStateExplanation(): string {
     switch (this.currentState) {
       case TransportState.READY_OFFLINE:
-        return 'No internet connection? That’s okay. Mesh Chat can communicate directly with nearby compatible devices when a supported wireless connection is available.';
+        return 'Offline radio ready. Turn on Bluetooth to discover and message nearby phones or desktops even with Wi-Fi turned off.';
+      case TransportState.SCANNING:
+        return 'Scanning & advertising over Windows Bluetooth LE (CFM1) and Local LAN. Nearby devices will appear automatically.';
       case TransportState.NO_PEERS_FOUND:
-        return 'No nearby peers found. Keep Mesh enabled, or ask another user to open Mesh Chat nearby.';
+        return 'No nearby peers found yet. Keep Bluetooth enabled on both devices and open Clearfeed Mesh nearby.';
       case TransportState.BLUETOOTH_OFF:
-        return 'Bluetooth or local wireless adapter is inactive. Enable it to discover nearby Mesh peers.';
+        return 'Windows Bluetooth radio is turned OFF. Turn on Bluetooth in Windows Settings to message nearby devices without Wi-Fi.';
       case TransportState.PERMISSIONS_NEEDED:
-        return 'Nearby device permissions are required to discover and connect to local Mesh peers.';
+        return 'Bluetooth permissions are required to discover and connect to nearby Mesh peers.';
       case TransportState.CONNECTED_PEERS:
-        return `Connected to nearby mesh peers (${this.lanPeerCount} active on LAN / hotspot). Offline encrypted communication active.`;
+        return `Connected to nearby mesh peers (${this.peerCount} active over Bluetooth LE / LAN). Offline encrypted messaging active.`;
       case TransportState.UNSUPPORTED:
-        return 'Direct Bluetooth mesh transport is currently unavailable on this desktop system. Protocol core active.';
+        return 'Bluetooth Low Energy hardware was not detected on this machine. Local LAN & protocol core remain active.';
       default:
-        return 'Initializing local wireless subsystem...';
+        return 'Initializing Windows Bluetooth LE & LAN mesh subsystem...';
     }
   }
 }

@@ -17,6 +17,9 @@ export default defineConfig({
             return 'curriculum-data';
           }
           if (id.includes('node_modules')) {
+            if (id.includes('@react-three') || id.includes('troika-three-text') || id.includes('three-stdlib') || id.includes('/three/') || id.includes('\\three\\')) {
+              return 'vendor-three';
+            }
             if (id.includes('react') || id.includes('react-dom') || id.includes('react-router')) {
               return 'vendor-react';
             }

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import socketService from '../services/socket';
+import diagnosticsEngine, { LoopbackTestResult } from '../services/diagnosticsService';
 import tauriMeshBridge, { NativeMeshPeer, NativeMeshDiagnostics } from '../mesh/transport/tauriMeshBridge';
 import { useMesh } from '../mesh/context/MeshContext';
 
@@ -67,6 +68,10 @@ export const DiagnosticsView: React.FC = () => {
   const micStreamRef = useRef<MediaStream | null>(null);
   const micAnimFrameRef = useRef<number | null>(null);
 
+  // Loopback Test Call states
+  const [loopbackResult, setLoopbackResult] = useState<LoopbackTestResult | null>(null);
+  const [isTestingLoopback, setIsTestingLoopback] = useState<boolean>(false);
+
   // Mesh Field Test states
   const [nativeDiag, setNativeDiag] = useState<NativeMeshDiagnostics | null>(null);
   const [nativePeers, setNativePeers] = useState<NativeMeshPeer[]>([]);
@@ -96,8 +101,9 @@ export const DiagnosticsView: React.FC = () => {
     return () => clearInterval(interval);
   }, [pingTarget]);
 
-  // Clean up mic meter on unmount
+  // Auto-run signaling & ICE NAT diagnostics on initial open
   useEffect(() => {
+    runCallingDiagnostics();
     return () => {
       stopMicMeter();
     };
@@ -320,6 +326,13 @@ export const DiagnosticsView: React.FC = () => {
     setMicVolume(0);
   };
 
+  const handleRunLoopbackCall = async () => {
+    setIsTestingLoopback(true);
+    const res = await diagnosticsEngine.testLoopbackAudioCall();
+    setLoopbackResult(res);
+    setIsTestingLoopback(false);
+  };
+
   const handleSendSignedPing = async () => {
     if (!pingTarget) {
       setPingStatus('Please select or specify a target peer public key');
@@ -347,16 +360,16 @@ export const DiagnosticsView: React.FC = () => {
   return (
     <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-neutral-800 pb-4">
+      <div className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 pb-4">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-2xl bg-sky-500/10 border border-sky-500/20 text-sky-400">
+          <div className="p-2.5 rounded-2xl bg-sky-500/10 border border-sky-500/20 text-sky-500 dark:text-sky-400">
             <Activity className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-xl font-black text-neutral-100 tracking-tight">
+            <h1 className="text-xl font-black text-neutral-900 dark:text-neutral-100 tracking-tight">
               System Diagnostics & Physical Field Test
             </h1>
-            <p className="text-xs text-neutral-400">
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">
               Real-time hardware verification for WebRTC Calling, STUN/TURN NAT, and Clearfeed Mesh (CFM1)
             </p>
           </div>
@@ -376,37 +389,37 @@ export const DiagnosticsView: React.FC = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Section 1: Calling & NAT Traversal */}
-        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-5 space-y-4">
+        <div className="bg-white dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm font-bold text-neutral-200">
-              <Phone className="w-4 h-4 text-emerald-400" />
+            <div className="flex items-center gap-2 text-sm font-bold text-neutral-900 dark:text-neutral-200">
+              <Phone className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
               1:1 Audio & NAT Traversal Diagnostic
             </div>
             <button
               onClick={runCallingDiagnostics}
               disabled={callingDiag.running}
-              className="text-xs font-semibold text-sky-400 hover:text-sky-300 transition"
+              className="text-xs font-semibold text-sky-500 dark:text-sky-400 hover:text-sky-400 dark:hover:text-sky-300 transition"
             >
               {callingDiag.running ? 'Probing...' : 'Re-test'}
             </button>
           </div>
 
           <div className="grid grid-cols-2 gap-3 text-xs">
-            <div className="p-3 bg-neutral-950/70 border border-neutral-800/80 rounded-xl space-y-1">
+            <div className="p-3 bg-neutral-50 dark:bg-neutral-950/70 border border-neutral-200 dark:border-neutral-800/80 rounded-xl space-y-1">
               <span className="text-[11px] text-neutral-500 uppercase tracking-wider font-mono">
                 Signaling Latency
               </span>
               <div className="flex items-center gap-2">
-                <span className="text-base font-bold text-neutral-100 font-mono">
+                <span className="text-base font-bold text-neutral-900 dark:text-neutral-100 font-mono">
                   {callingDiag.signalingRttMs >= 0 ? `${callingDiag.signalingRttMs} ms` : '—'}
                 </span>
                 <span
                   className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
                     callingDiag.signalingStatus === 'EXCELLENT'
-                      ? 'bg-emerald-500/20 text-emerald-400'
+                      ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'
                       : callingDiag.signalingStatus === 'GOOD'
-                      ? 'bg-sky-500/20 text-sky-400'
-                      : 'bg-neutral-800 text-neutral-400'
+                      ? 'bg-sky-500/20 text-sky-600 dark:text-sky-400'
+                      : 'bg-neutral-200 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400'
                   }`}
                 >
                   {callingDiag.signalingStatus}
@@ -414,12 +427,12 @@ export const DiagnosticsView: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-3 bg-neutral-950/70 border border-neutral-800/80 rounded-xl space-y-1">
+            <div className="p-3 bg-neutral-50 dark:bg-neutral-950/70 border border-neutral-200 dark:border-neutral-800/80 rounded-xl space-y-1">
               <span className="text-[11px] text-neutral-500 uppercase tracking-wider font-mono">
                 ICE Gathering Time
               </span>
               <div className="flex items-center gap-2">
-                <span className="text-base font-bold text-neutral-100 font-mono">
+                <span className="text-base font-bold text-neutral-900 dark:text-neutral-100 font-mono">
                   {callingDiag.gatheringDurationMs > 0 ? `${callingDiag.gatheringDurationMs} ms` : '—'}
                 </span>
               </div>
@@ -427,23 +440,23 @@ export const DiagnosticsView: React.FC = () => {
           </div>
 
           {/* NAT Classification */}
-          <div className="p-3 bg-neutral-950/70 border border-neutral-800/80 rounded-xl space-y-2">
+          <div className="p-3 bg-neutral-50 dark:bg-neutral-950/70 border border-neutral-200 dark:border-neutral-800/80 rounded-xl space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-neutral-400 font-medium">NAT Traversal Result:</span>
+              <span className="text-neutral-500 dark:text-neutral-400 font-medium">NAT Traversal Result:</span>
               <span
                 className={`font-mono font-bold text-xs ${
                   callingDiag.hasRelay
-                    ? 'text-emerald-400'
+                    ? 'text-emerald-500 dark:text-emerald-400'
                     : callingDiag.hasSrflx
-                    ? 'text-sky-400'
-                    : 'text-amber-400'
+                    ? 'text-sky-500 dark:text-sky-400'
+                    : 'text-amber-500 dark:text-amber-400'
                 }`}
               >
                 {callingDiag.natType}
               </span>
             </div>
 
-            <div className="flex items-center gap-2 pt-1 border-t border-neutral-800/60 text-[11px]">
+            <div className="flex items-center gap-2 pt-1 border-t border-neutral-200 dark:border-neutral-800/60 text-[11px]">
               <div className="flex items-center gap-1">
                 {callingDiag.hasHost ? (
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
@@ -471,6 +484,37 @@ export const DiagnosticsView: React.FC = () => {
             </div>
           </div>
 
+          {/* Loopback Test Call */}
+          <div className="pt-3 border-t border-neutral-200 dark:border-neutral-800/80 flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <h4 className="text-xs font-bold text-neutral-900 dark:text-neutral-200">
+                WebRTC Audio Pipeline Loopback Test (Test Call)
+              </h4>
+              <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                Verifies local SDP Offer/Answer, ICE negotiation, and bidirectional RTP audio stream setup
+              </p>
+              {loopbackResult && (
+                <p
+                  className={`text-[11px] font-semibold font-mono mt-1 ${
+                    loopbackResult.success ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'
+                  }`}
+                >
+                  {loopbackResult.success
+                    ? `PASS: Audio loopback connected in ${loopbackResult.durationMs} ms (trackReceived=${loopbackResult.trackReceived})`
+                    : `FAIL: ${loopbackResult.error || 'ICE loopback timed out'}`}
+                </p>
+              )}
+            </div>
+            <button
+              onClick={handleRunLoopbackCall}
+              disabled={isTestingLoopback}
+              className="px-3.5 py-2 bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <Zap className="w-3.5 h-3.5" />
+              {isTestingLoopback ? 'Testing Loopback...' : 'Test Audio Loopback'}
+            </button>
+          </div>
+
           {/* Candidate List */}
           {callingDiag.iceCandidates.length > 0 && (
             <div className="space-y-1.5">
@@ -494,39 +538,39 @@ export const DiagnosticsView: React.FC = () => {
         </div>
 
         {/* Section 2: Microphone Hardware Input Level */}
-        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-5 space-y-4">
+        <div className="bg-white dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm font-bold text-neutral-200">
-              <Mic className="w-4 h-4 text-sky-400" />
+            <div className="flex items-center gap-2 text-sm font-bold text-neutral-900 dark:text-neutral-200">
+              <Mic className="w-4 h-4 text-sky-500 dark:text-sky-400" />
               Microphone Capture & RMS Level Meter
             </div>
             {micActive ? (
               <button
                 onClick={stopMicMeter}
-                className="text-xs font-semibold text-rose-400 hover:text-rose-300 flex items-center gap-1"
+                className="text-xs font-semibold text-rose-500 dark:text-rose-400 hover:text-rose-400 flex items-center gap-1"
               >
                 <MicOff className="w-3 h-3" /> Stop Test
               </button>
             ) : (
               <button
                 onClick={startMicMeter}
-                className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1"
+                className="text-xs font-semibold text-emerald-500 dark:text-emerald-400 hover:text-emerald-400 flex items-center gap-1"
               >
                 <Mic className="w-3 h-3" /> Start Test
               </button>
             )}
           </div>
 
-          <p className="text-xs text-neutral-400">
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
             Tests WebView2 / Native Windows microphone capture without establishing a phone call.
           </p>
 
           <div className="space-y-2 pt-2">
             <div className="flex items-center justify-between text-xs font-mono">
-              <span className="text-neutral-400">Live Volume RMS:</span>
-              <span className="font-bold text-neutral-200">{micVolume}%</span>
+              <span className="text-neutral-500 dark:text-neutral-400">Live Volume RMS:</span>
+              <span className="font-bold text-neutral-900 dark:text-neutral-200">{micVolume}%</span>
             </div>
-            <div className="w-full bg-neutral-950 rounded-full h-3 border border-neutral-800 overflow-hidden p-0.5">
+            <div className="w-full bg-neutral-100 dark:bg-neutral-950 rounded-full h-3 border border-neutral-200 dark:border-neutral-800 overflow-hidden p-0.5">
               <div
                 className={`h-full rounded-full transition-all duration-75 ${
                   micVolume > 70
@@ -541,15 +585,15 @@ export const DiagnosticsView: React.FC = () => {
           </div>
 
           {micError && (
-            <div className="p-3 bg-rose-950/30 border border-rose-500/30 rounded-xl text-xs text-rose-400">
+            <div className="p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-500/30 rounded-xl text-xs text-rose-600 dark:text-rose-400">
               {micError}
             </div>
           )}
 
-          <div className="p-3 bg-neutral-950/70 border border-neutral-800/80 rounded-xl text-xs space-y-1">
+          <div className="p-3 bg-neutral-50 dark:bg-neutral-950/70 border border-neutral-200 dark:border-neutral-800/80 rounded-xl text-xs space-y-1">
             <div className="flex items-center justify-between">
-              <span className="text-neutral-400">Hardware Access:</span>
-              <span className={`font-semibold ${micActive ? 'text-emerald-400' : 'text-neutral-500'}`}>
+              <span className="text-neutral-500 dark:text-neutral-400">Hardware Access:</span>
+              <span className={`font-semibold ${micActive ? 'text-emerald-500 dark:text-emerald-400' : 'text-neutral-500'}`}>
                 {micActive ? 'Active Stream (16-bit PCM 48kHz)' : 'Idle'}
               </span>
             </div>
@@ -558,15 +602,15 @@ export const DiagnosticsView: React.FC = () => {
       </div>
 
       {/* Section 3: Clearfeed Mesh (CFM1) Field Test Harness */}
-      <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-5 space-y-4">
+      <div className="bg-white dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 space-y-4">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm font-bold text-neutral-200">
-            <Radio className="w-4 h-4 text-sky-400" />
+          <div className="flex items-center gap-2 text-sm font-bold text-neutral-900 dark:text-neutral-200">
+            <Radio className="w-4 h-4 text-sky-500 dark:text-sky-400" />
             Clearfeed Mesh (CFM1) Offline Field Test & Ping Harness
           </div>
           <button
             onClick={refreshMeshState}
-            className="text-xs font-semibold text-sky-400 hover:text-sky-300"
+            className="text-xs font-semibold text-sky-500 dark:text-sky-400 hover:text-sky-400"
           >
             Refresh Peers
           </button>
@@ -574,47 +618,47 @@ export const DiagnosticsView: React.FC = () => {
 
         {/* Identity & Stats Row */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-          <div className="p-3 bg-neutral-950/70 border border-neutral-800/80 rounded-xl space-y-1">
+          <div className="p-3 bg-neutral-50 dark:bg-neutral-950/70 border border-neutral-200 dark:border-neutral-800/80 rounded-xl space-y-1">
             <span className="text-[11px] text-neutral-500 uppercase tracking-wider font-mono">
               Local Node Identity
             </span>
-            <div className="font-mono text-xs font-bold text-neutral-200 truncate" title={identity?.publicKeyHex}>
+            <div className="font-mono text-xs font-bold text-neutral-900 dark:text-neutral-200 truncate" title={identity?.publicKeyHex}>
               {identity?.publicKeyHex ? `${identity.publicKeyHex.slice(0, 10)}...${identity.publicKeyHex.slice(-6)}` : 'Generating...'}
             </div>
           </div>
 
-          <div className="p-3 bg-neutral-950/70 border border-neutral-800/80 rounded-xl space-y-1">
+          <div className="p-3 bg-neutral-50 dark:bg-neutral-950/70 border border-neutral-200 dark:border-neutral-800/80 rounded-xl space-y-1">
             <span className="text-[11px] text-neutral-500 uppercase tracking-wider font-mono">
               Active Physical Peers
             </span>
-            <div className="text-base font-bold text-emerald-400 font-mono">
+            <div className="text-base font-bold text-emerald-500 dark:text-emerald-400 font-mono">
               {nativePeers.length}
             </div>
           </div>
 
-          <div className="p-3 bg-neutral-950/70 border border-neutral-800/80 rounded-xl space-y-1">
+          <div className="p-3 bg-neutral-50 dark:bg-neutral-950/70 border border-neutral-200 dark:border-neutral-800/80 rounded-xl space-y-1">
             <span className="text-[11px] text-neutral-500 uppercase tracking-wider font-mono">
               Store & Forward Packets
             </span>
-            <div className="text-base font-bold text-sky-400 font-mono">
+            <div className="text-base font-bold text-sky-500 dark:text-sky-400 font-mono">
               {nativeDiag?.storedPacketsCount ?? 0}
             </div>
           </div>
 
-          <div className="p-3 bg-neutral-950/70 border border-neutral-800/80 rounded-xl space-y-1">
+          <div className="p-3 bg-neutral-50 dark:bg-neutral-950/70 border border-neutral-200 dark:border-neutral-800/80 rounded-xl space-y-1">
             <span className="text-[11px] text-neutral-500 uppercase tracking-wider font-mono">
               Packets Forwarded
             </span>
-            <div className="text-base font-bold text-neutral-200 font-mono">
+            <div className="text-base font-bold text-neutral-900 dark:text-neutral-200 font-mono">
               {nativeDiag?.packetsForwarded ?? 0}
             </div>
           </div>
         </div>
 
         {/* 1-Tap Signed Echo Ping */}
-        <div className="p-4 bg-neutral-950/70 border border-neutral-800/80 rounded-xl space-y-3">
-          <div className="flex items-center gap-2 text-xs font-bold text-neutral-200">
-            <Zap className="w-4 h-4 text-amber-400" />
+        <div className="p-4 bg-neutral-50 dark:bg-neutral-950/70 border border-neutral-200 dark:border-neutral-800/80 rounded-xl space-y-3">
+          <div className="flex items-center gap-2 text-xs font-bold text-neutral-900 dark:text-neutral-200">
+            <Zap className="w-4 h-4 text-amber-500 dark:text-amber-400" />
             1-Tap Signed Echo Ping (Round-Trip Measurement)
           </div>
 
@@ -624,7 +668,7 @@ export const DiagnosticsView: React.FC = () => {
               value={pingTarget}
               onChange={(e) => setPingTarget(e.target.value)}
               placeholder="Enter Destination Public Key or select peer below..."
-              className="flex-1 w-full bg-neutral-900 border border-neutral-800 rounded-xl px-3 py-2 text-xs font-mono text-neutral-200 focus:outline-none focus:border-sky-500"
+              className="flex-1 w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl px-3 py-2 text-xs font-mono text-neutral-900 dark:text-neutral-200 focus:outline-none focus:border-sky-500"
             />
             <button
               onClick={handleSendSignedPing}
@@ -637,10 +681,10 @@ export const DiagnosticsView: React.FC = () => {
           </div>
 
           {pingStatus && (
-            <div className="flex items-center justify-between text-xs font-mono px-3 py-2 bg-neutral-900/80 border border-neutral-800 rounded-lg">
-              <span className="text-neutral-300">{pingStatus}</span>
+            <div className="flex items-center justify-between text-xs font-mono px-3 py-2 bg-white dark:bg-neutral-900/80 border border-neutral-200 dark:border-neutral-800 rounded-lg">
+              <span className="text-neutral-700 dark:text-neutral-300">{pingStatus}</span>
               {pingRtt !== null && (
-                <span className="text-emerald-400 font-bold ml-2">
+                <span className="text-emerald-500 dark:text-emerald-400 font-bold ml-2">
                   RTT: {pingRtt} ms
                 </span>
               )}
@@ -650,15 +694,15 @@ export const DiagnosticsView: React.FC = () => {
 
         {/* Physical Peers Table */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs font-bold text-neutral-300">
+          <div className="flex items-center justify-between text-xs font-bold text-neutral-700 dark:text-neutral-300">
             <span>Discovered Physical Peers ({nativePeers.length})</span>
             <span className="text-[11px] text-neutral-500 font-normal">
-              WinRT BLE • Local LAN mDNS • Wi-Fi Direct
+              WinRT BLE • Local LAN UDP/TCP
             </span>
           </div>
 
           {nativePeers.length === 0 ? (
-            <div className="text-center py-6 border border-dashed border-neutral-800 rounded-xl text-xs text-neutral-500">
+            <div className="text-center py-6 border border-dashed border-neutral-200 dark:border-neutral-800 rounded-xl text-xs text-neutral-500">
               No nearby mesh peers discovered. Ensure Bluetooth or offline Wi-Fi is enabled on nearby Android phones or laptops.
             </div>
           ) : (
@@ -667,12 +711,12 @@ export const DiagnosticsView: React.FC = () => {
                 <div
                   key={peer.id}
                   onClick={() => setPingTarget(peer.pubkey || peer.id)}
-                  className="flex items-center justify-between p-3 bg-neutral-950 hover:bg-neutral-800/40 border border-neutral-800/60 rounded-xl text-xs transition cursor-pointer"
+                  className="flex items-center justify-between p-3 bg-neutral-50 dark:bg-neutral-950 hover:bg-neutral-100 dark:hover:bg-neutral-800/40 border border-neutral-200 dark:border-neutral-800/60 rounded-xl text-xs transition cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5">
                     <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                     <div>
-                      <p className="font-bold text-neutral-200">{peer.name}</p>
+                      <p className="font-bold text-neutral-900 dark:text-neutral-200">{peer.name}</p>
                       <p className="text-[11px] font-mono text-neutral-500">
                         {peer.pubkey ? `${peer.pubkey.slice(0, 12)}...` : peer.id}
                       </p>
@@ -680,10 +724,10 @@ export const DiagnosticsView: React.FC = () => {
                   </div>
 
                   <div className="flex items-center gap-3 font-mono text-[11px]">
-                    <span className="px-2 py-0.5 rounded bg-neutral-900 border border-neutral-800 text-sky-400 font-bold">
+                    <span className="px-2 py-0.5 rounded bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-sky-500 dark:text-sky-400 font-bold">
                       {peer.transport}
                     </span>
-                    <span className="text-neutral-400">{peer.rssi} dBm</span>
+                    <span className="text-neutral-500 dark:text-neutral-400">{peer.rssi} dBm</span>
                     <button
                       type="button"
                       onClick={(e) => {

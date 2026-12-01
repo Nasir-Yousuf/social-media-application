@@ -166,6 +166,9 @@ html.dark {
   html.theme-dim .dark\:bg-\[\#16181c\],
   html.theme-dim .dark\:bg-\[\#181a20\],
   html.theme-dim .dark\:bg-\[\#14161a\],
+  html.theme-dim .dark\:bg-\[\#0b0e14\]\/95,
+  html.theme-dim .dark\:bg-\[\#0d1017\]\/95,
+  html.theme-dim .dark\:bg-\[\#0e1117\],
   html.theme-dim .dark\:bg-neutral-900 {
     background-color: #1e2732 !important;
   }
@@ -193,6 +196,9 @@ html.dark {
   html.theme-emerald .dark\:bg-\[\#16181c\],
   html.theme-emerald .dark\:bg-\[\#181a20\],
   html.theme-emerald .dark\:bg-\[\#14161a\],
+  html.theme-emerald .dark\:bg-\[\#0b0e14\]\/95,
+  html.theme-emerald .dark\:bg-\[\#0d1017\]\/95,
+  html.theme-emerald .dark\:bg-\[\#0e1117\],
   html.theme-emerald .dark\:bg-neutral-900 {
     background-color: #0f1d17 !important;
   }
@@ -231,6 +237,9 @@ html.dark {
   html.theme-sunset .dark\:bg-\[\#16181c\],
   html.theme-sunset .dark\:bg-\[\#181a20\],
   html.theme-sunset .dark\:bg-\[\#14161a\],
+  html.theme-sunset .dark\:bg-\[\#0b0e14\]\/95,
+  html.theme-sunset .dark\:bg-\[\#0d1017\]\/95,
+  html.theme-sunset .dark\:bg-\[\#0e1117\],
   html.theme-sunset .dark\:bg-neutral-900 {
     background-color: #1f1a1d !important;
   }
@@ -269,6 +278,9 @@ html.dark {
   html.theme-hacker .dark\:bg-\[\#16181c\],
   html.theme-hacker .dark\:bg-\[\#181a20\],
   html.theme-hacker .dark\:bg-\[\#14161a\],
+  html.theme-hacker .dark\:bg-\[\#0b0e14\]\/95,
+  html.theme-hacker .dark\:bg-\[\#0d1017\]\/95,
+  html.theme-hacker .dark\:bg-\[\#0e1117\],
   html.theme-hacker .dark\:bg-neutral-900 {
     background-color: #051007 !important;
   }

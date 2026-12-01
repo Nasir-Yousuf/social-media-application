@@ -1,319 +1,615 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  ChevronLeft,
-  ChevronRight,
-  Sparkles,
+  ArrowLeft,
+  Car,
   Check,
-  Shield,
-  Zap,
-  Gauge,
-  Flame,
+  Coins,
+  Disc,
+  Lock,
   Palette,
-  Type,
+  RotateCw,
+  ShieldCheck,
+  Sparkles,
+  Tag,
+  Unlock,
 } from 'lucide-react';
+import api from '../../../api/client';
+import socketService from '../../../services/socket';
+import LazyRacing3DScene from './LazyRacing3DScene';
 import {
   CAR_CATALOG,
+  DECAL_PRESETS,
+  NEON_PRESETS,
+  PAINT_PRESETS,
+  WHEEL_PRESETS,
+  getDefaultRacingProfile,
+  getGraphicsPreference,
   getPlayerGarage,
+  getRacingProfile,
   savePlayerGarage,
+  saveRacingProfileLocally,
+  setGraphicsPreference,
 } from '../../../utils/racingStorage';
-import racingAudio from '../../../utils/racingAudio';
 
-/**
- * Dedicated Garage Customizer View
- * Allows choosing car, inspecting stats, choosing custom license plate,
- * selecting neon underglow, paint colors, and wheel trims.
- */
-export const GarageView = ({ onBack = () => {}, currentUser = null }) => {
+export default function GarageView({
+  currentUser = null,
+  isAuthenticated = false,
+  activeRoomCode = null,
+  onBackToHub = null,
+  onStartRace = null,
+}) {
   const [garage, setGarage] = useState(() => getPlayerGarage(currentUser));
-  const [activeCarIndex, setActiveCarIndex] = useState(() => {
-    const cur = getPlayerGarage(currentUser);
-    const idx = CAR_CATALOG.findIndex((c) => c.id === cur.selectedCarId);
-    return idx >= 0 ? idx : 0;
-  });
-  const [plateInput, setPlateInput] = useState(garage.licensePlate || 'NASIR');
+  const [profile, setProfile] = useState(() => ({
+    ...getDefaultRacingProfile(),
+    ...getRacingProfile(currentUser),
+  }));
+  const [activeTab, setActiveTab] = useState('cars'); // 'cars' | 'paint' | 'neon' | 'decal' | 'wheel' | 'plate'
+  const [autoRotate, setAutoRotate] = useState(true);
+  const [prefer2D, setPrefer2D] = useState(() => getGraphicsPreference());
+  const [saving, setSaving] = useState(false);
+  const [unlockingId, setUnlockingId] = useState(null);
+  const [feedback, setFeedback] = useState(null);
 
-  const currentCar = CAR_CATALOG[activeCarIndex] || CAR_CATALOG[0];
+  useEffect(() => {
+    setGarage(getPlayerGarage(currentUser));
+    setProfile({ ...getDefaultRacingProfile(), ...getRacingProfile(currentUser) });
+    if (!isAuthenticated) return;
 
-  const handleSelectCar = (index) => {
-    setActiveCarIndex(index);
-    const car = CAR_CATALOG[index];
-    const updated = savePlayerGarage({ selectedCarId: car.id, paintColor: car.color });
-    if (updated) setGarage(updated);
-    racingAudio.playKey(true);
+    let cancelled = false;
+    api
+      .get('/typing/racing/profile')
+      .then((res) => {
+        if (cancelled) return;
+        const p = res.data?.profile;
+        if (p) {
+          setProfile(p);
+          saveRacingProfileLocally(p, currentUser);
+          if (p.garage) {
+            setGarage((prev) => {
+              const merged = { ...prev, ...p.garage };
+              savePlayerGarage(merged, currentUser);
+              return merged;
+            });
+          }
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser, isAuthenticated]);
+
+  const unlockedCars = new Set(
+    garage.unlockedCars?.length
+      ? garage.unlockedCars
+      : CAR_CATALOG.filter((c) => c.unlockedByDefault).map((c) => c.id)
+  );
+  const unlockedCosmetics = new Set(garage.unlockedCosmetics || []);
+
+  const isCosmeticUnlocked = (item) =>
+    item.unlockedByDefault || unlockedCosmetics.has(item.key);
+
+  const selectedCar = CAR_CATALOG.find((c) => c.id === garage.selectedCarId) || CAR_CATALOG[0];
+
+  const handleToggle2D = () => {
+    const next = !prefer2D;
+    setPrefer2D(next);
+    setGraphicsPreference(next);
   };
 
-  const handleUpdatePlate = (e) => {
-    e.preventDefault();
-    const clean = plateInput.toUpperCase().trim().slice(0, 8);
-    const updated = savePlayerGarage({ licensePlate: clean });
-    if (updated) {
-      setGarage(updated);
-      racingAudio.playVictory();
+  const handleUnlockItem = async (type, id, item) => {
+    if (!isAuthenticated) {
+      setFeedback({ type: 'error', text: 'Sign in or create an account to earn coins and unlock items.' });
+      return;
+    }
+    if (profile.level < item.minLevel) {
+      setFeedback({ type: 'error', text: `Requires Racer Level ${item.minLevel}.` });
+      return;
+    }
+    if (profile.coins < item.costCoins) {
+      setFeedback({ type: 'error', text: `Need ${item.costCoins} coins (${profile.coins} available).` });
+      return;
+    }
+
+    setUnlockingId(id);
+    setFeedback(null);
+    try {
+      const res = await api.post('/typing/racing/garage/unlock', { type, id });
+      const updated = res.data?.profile;
+      if (updated) {
+        setProfile(updated);
+        saveRacingProfileLocally(updated, currentUser);
+        if (updated.garage) {
+          const nextGarage = {
+            ...garage,
+            ...updated.garage,
+            ...(type === 'car'
+              ? { selectedCarId: id }
+              : type === 'cosmetic' && id.startsWith('paint:')
+                ? { paintColor: item.value }
+                : type === 'cosmetic' && id.startsWith('neon:')
+                  ? { neonUnderglow: item.value }
+                  : type === 'cosmetic' && id.startsWith('decal:')
+                    ? { decalId: item.value }
+                    : type === 'cosmetic' && id.startsWith('wheel:')
+                      ? { wheelId: item.value }
+                      : {}),
+          };
+          setGarage(nextGarage);
+          savePlayerGarage(nextGarage, currentUser);
+        }
+      }
+      setFeedback({ type: 'success', text: res.data?.message || 'Unlocked & equipped!' });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err.response?.data?.message || 'Could not unlock item',
+      });
+    } finally {
+      setUnlockingId(null);
     }
   };
 
-  const handleColorChange = (hex) => {
-    const updated = savePlayerGarage({ paintColor: hex });
-    if (updated) setGarage(updated);
-    racingAudio.playKey(true);
+  const handleSaveAndEquip = async () => {
+    setSaving(true);
+    setFeedback(null);
+
+    const payload = {
+      selectedCarId: garage.selectedCarId,
+      paintColor: garage.paintColor,
+      neonUnderglow: garage.neonUnderglow,
+      decalId: garage.decalId,
+      wheelId: garage.wheelId,
+      licensePlate: (garage.licensePlate || 'RACER')
+        .toUpperCase()
+        .replace(/[^A-Z0-9_-]/g, '')
+        .slice(0, 8) || 'RACER',
+    };
+
+    try {
+      savePlayerGarage({ ...garage, ...payload }, currentUser);
+      if (isAuthenticated && !currentUser?.isGuest) {
+        const res = await api.put('/typing/racing/garage', payload);
+        if (res.data?.garage) {
+          savePlayerGarage({ ...garage, ...res.data.garage }, currentUser);
+          setGarage((prev) => ({ ...prev, ...res.data.garage }));
+        }
+      } else if (isAuthenticated && currentUser?.isGuest) {
+        try {
+          await api.put('/typing/racing/garage', payload);
+        } catch {
+          // Safe fallback for ephemeral guest
+        }
+      }
+
+      if (activeRoomCode && socketService.getIsConnected()) {
+        await socketService.updateRaceGarage(activeRoomCode, payload);
+      }
+
+      setFeedback({ type: 'success', text: 'Garage build saved and synced!' });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err.response?.data?.message || 'Saved locally; account sync failed.',
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleUnderglowChange = (hex) => {
-    const updated = savePlayerGarage({ neonUnderglow: hex });
-    if (updated) setGarage(updated);
-    racingAudio.playKey(true);
-  };
-
-  const paintPresets = [
-    '#a855f7', // Purple
-    '#ef4444', // Red
-    '#22c55e', // Green
-    '#3b82f6', // Blue
-    '#eab308', // Gold
-    '#06b6d4', // Cyan
-    '#ec4899', // Pink
-    '#f97316', // Orange
-    '#e2e8f0', // Titanium Silver
-    '#0f172a', // Midnight Black
+  const tabs = [
+    { id: 'cars', label: 'Car Models', icon: Car },
+    { id: 'paint', label: 'Paint', icon: Palette },
+    { id: 'neon', label: 'Neon', icon: Sparkles },
+    { id: 'decal', label: 'Decals', icon: Tag },
+    { id: 'wheel', label: 'Wheels', icon: Disc },
   ];
 
   return (
-    <div className="w-full space-y-6 select-none font-sans text-slate-100">
-      {/* Top Header */}
-      <div className="flex items-center justify-between">
+    <div className="w-full max-w-6xl mx-auto px-2 sm:px-4 py-4 space-y-4">
+      {/* Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-800 bg-slate-950/90 px-4 sm:px-6 py-4">
         <div className="flex items-center gap-3">
-          <button
-            onClick={onBack}
-            className="w-10 h-10 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 flex items-center justify-center text-slate-300 hover:text-white transition"
-          >
-            <ChevronLeft size={20} />
-          </button>
+          {onBackToHub && (
+            <button
+              type="button"
+              onClick={onBackToHub}
+              className="rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 p-2 text-slate-300 transition"
+              title="Back to Racing Hub"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          )}
           <div>
-            <h2 className="text-2xl font-black italic tracking-wide text-white">
-              CUSTOM GARAGE
+            <h2 className="text-lg sm:text-xl font-black text-white flex items-center gap-2">
+              3D Car Garage & Workshop
             </h2>
-            <p className="text-xs text-slate-400">
-              Personalize your hypercar, license plate & neon setup
+            <p className="text-xs text-slate-400 flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+              Purely cosmetic personalization — zero typing or speed advantages
             </p>
           </div>
         </div>
 
-        <button
-          onClick={onBack}
-          className="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs transition shadow-lg shadow-cyan-950/40"
-        >
-          READY TO RACE
-        </button>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: 3D Turntable Showroom (7 Columns) */}
-        <div className="lg:col-span-7 rounded-3xl bg-gradient-to-b from-slate-950 via-indigo-950/50 to-slate-950 border border-slate-800/90 p-6 flex flex-col justify-between shadow-2xl relative overflow-hidden">
-          {/* Ambient glow */}
-          <div
-            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full blur-3xl opacity-35 pointer-events-none transition-all duration-300"
-            style={{ backgroundColor: garage.paintColor || currentCar.color }}
-          />
-
-          <div className="flex items-center justify-between z-10">
-            <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 font-black text-xs uppercase border border-amber-500/40">
-              {currentCar.tier}
-            </span>
-            <span className="text-xs text-slate-400 font-mono">
-              CAR #{activeCarIndex + 1} / {CAR_CATALOG.length}
-            </span>
+        <div className="flex items-center gap-2.5">
+          <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-1.5 text-xs font-bold text-sky-300">
+            Level {profile.level || 1}
           </div>
-
-          {/* Turntable Center Presentation */}
-          <div className="relative my-6 flex flex-col items-center justify-center z-10">
-            <div className="relative flex flex-col items-center">
-              {/* High-Resolution Supercar Presentation */}
-              <div
-                className="relative rounded-2xl overflow-hidden shadow-2xl transition-all duration-300"
-                style={{
-                  boxShadow: `0 0 45px ${garage.neonUnderglow || '#c084fc'}88`,
-                }}
-              >
-                <img
-                  src={currentCar.image || '/racing/shadow_v12.jpg'}
-                  alt={currentCar.name}
-                  className="w-full max-w-lg h-56 sm:h-64 object-cover rounded-2xl border-2 border-white/20"
-                />
-
-                {/* Custom License Plate Display Overlay */}
-                <div className="absolute bottom-6 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-md bg-slate-950/90 border border-white/40 text-white font-mono text-xs font-black tracking-widest shadow-xl">
-                  {garage.licensePlate || 'NASIR'}
-                </div>
-              </div>
-
-              {/* Glowing Turntable Base */}
-              <div
-                className="w-80 sm:w-[480px] h-10 rounded-full bg-slate-900 border-2 border-cyan-500/40 -mt-5 -z-10 shadow-lg"
-                style={{
-                  boxShadow: `0 0 25px ${garage.neonUnderglow || '#c084fc'}55`,
-                }}
-              />
-            </div>
-          </div>
-
-          {/* Carousel Arrows & Car List */}
-          <div className="z-10 space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-xl font-extrabold text-white">{currentCar.name}</h3>
-                <p className="text-xs text-slate-400 mt-0.5">{currentCar.description}</p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() =>
-                    handleSelectCar(
-                      activeCarIndex > 0 ? activeCarIndex - 1 : CAR_CATALOG.length - 1
-                    )
-                  }
-                  className="w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300"
-                >
-                  <ChevronLeft size={18} />
-                </button>
-                <button
-                  onClick={() =>
-                    handleSelectCar(
-                      activeCarIndex < CAR_CATALOG.length - 1 ? activeCarIndex + 1 : 0
-                    )
-                  }
-                  className="w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300"
-                >
-                  <ChevronRight size={18} />
-                </button>
-              </div>
-            </div>
-
-            {/* Car Thumbnails Row */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1">
-              {CAR_CATALOG.map((car, idx) => (
-                <button
-                  key={car.id}
-                  onClick={() => handleSelectCar(idx)}
-                  className={`flex-shrink-0 p-1.5 rounded-xl border flex items-center gap-2.5 transition ${
-                    activeCarIndex === idx
-                      ? 'border-cyan-400 bg-slate-800 text-white shadow-[0_0_12px_#06b6d4]'
-                      : 'border-slate-800 bg-slate-900/80 text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <img
-                    src={car.image || '/racing/shadow_v12.jpg'}
-                    alt={car.name}
-                    className="w-12 h-7 object-cover rounded-md"
-                  />
-                  <span className="text-xs font-bold pr-1">{car.name}</span>
-                </button>
-              ))}
-            </div>
+          <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-300">
+            <Coins className="w-3.5 h-3.5" />
+            {profile.coins || 0} Coins
           </div>
         </div>
+      </div>
 
-        {/* Right: Customization Panels & Stats (5 Columns) */}
-        <div className="lg:col-span-5 space-y-5">
-          {/* Car Performance Telemetry Stats */}
-          <div className="p-5 rounded-3xl bg-slate-950/90 border border-slate-800/80 shadow-xl space-y-3">
-            <h4 className="text-sm font-extrabold text-white flex items-center gap-2">
-              <Gauge size={16} className="text-cyan-400" />
-              <span>Specs & Telemetry</span>
-            </h4>
+      {/* Main Split: 3D Turntable Showcase + Customization Controls */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* 3D Interactive Turntable */}
+        <div className="lg:col-span-7 flex flex-col gap-3">
+          <div className="relative h-[300px] sm:h-[380px] rounded-3xl overflow-hidden border border-slate-800 bg-slate-950 shadow-2xl">
+            <LazyRacing3DScene
+              sceneMode="garage"
+              carConfig={garage}
+              autoRotate={autoRotate}
+              force2D={prefer2D}
+              onToggle2D={(val) => {
+                setPrefer2D(val);
+                setGraphicsPreference(val);
+              }}
+            />
 
-            {[
-              { label: 'Top Speed', val: currentCar.stats.speed, icon: Zap, color: 'from-cyan-500 to-sky-400' },
-              { label: 'Acceleration', val: currentCar.stats.acceleration, icon: Flame, color: 'from-fuchsia-500 to-pink-400' },
-              { label: 'Handling', val: currentCar.stats.handling, icon: Shield, color: 'from-emerald-500 to-green-400' },
-              { label: 'Nitro Boost', val: currentCar.stats.nitro, icon: Sparkles, color: 'from-amber-500 to-yellow-400' },
-            ].map((stat) => (
-              <div key={stat.label} className="space-y-1">
-                <div className="flex justify-between text-xs font-bold text-slate-400">
-                  <span className="flex items-center gap-1.5">
-                    <stat.icon size={13} className="text-slate-400" />
-                    <span>{stat.label}</span>
-                  </span>
-                  <span className="text-white font-mono">{stat.val} / 100</span>
-                </div>
-                <div className="h-2 rounded-full bg-slate-900 overflow-hidden">
-                  <div
-                    className={`h-full bg-gradient-to-r ${stat.color} rounded-full`}
-                    style={{ width: `${stat.val}%` }}
-                  />
-                </div>
+            {/* Floating Overlay Controls */}
+            <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
+              <div className="pointer-events-auto rounded-xl bg-slate-950/80 border border-slate-800 px-3 py-1.5 backdrop-blur-md">
+                <div className="text-xs font-black text-white">{selectedCar.name}</div>
+                <div className="text-[10px] text-sky-300">{selectedCar.tier} Class</div>
               </div>
-            ))}
+
+              <div className="pointer-events-auto flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setAutoRotate((v) => !v)}
+                  className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold backdrop-blur-md transition ${
+                    autoRotate
+                      ? 'bg-sky-500/20 border-sky-400/50 text-sky-200'
+                      : 'bg-slate-950/80 border-slate-700 text-slate-400'
+                  }`}
+                >
+                  <RotateCw className="w-3.5 h-3.5" />
+                  {autoRotate ? 'Spinning' : 'Paused'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleToggle2D}
+                  className="rounded-xl border border-slate-700 bg-slate-950/80 px-2.5 py-1.5 text-[11px] font-semibold text-slate-300 hover:text-white backdrop-blur-md transition"
+                >
+                  {prefer2D ? '3D View' : '2D View'}
+                </button>
+              </div>
+            </div>
+
+            <div className="absolute bottom-3 left-3 pointer-events-none text-[10px] text-slate-400 bg-slate-950/70 px-2.5 py-1 rounded-lg">
+              Drag to orbit 360° · Scroll to zoom
+            </div>
           </div>
 
-          {/* Custom License Plate Editor */}
-          <div className="p-5 rounded-3xl bg-slate-950/90 border border-slate-800/80 shadow-xl space-y-3">
-            <h4 className="text-sm font-extrabold text-white flex items-center gap-2">
-              <Type size={16} className="text-purple-400" />
-              <span>Custom License Plate</span>
-            </h4>
-
-            <form onSubmit={handleUpdatePlate} className="flex items-center gap-2">
+          {/* License Plate + Save Strip */}
+          <div className="rounded-2xl border border-slate-800 bg-slate-950/90 p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <label htmlFor="garage-plate-input" className="text-xs font-semibold text-slate-300">
+                License Plate
+              </label>
               <input
+                id="garage-plate-input"
                 type="text"
-                value={plateInput}
-                onChange={(e) => setPlateInput(e.target.value)}
                 maxLength={8}
-                placeholder="YOUR NAME"
-                className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono font-bold uppercase text-sm tracking-widest focus:border-cyan-400 focus:outline-none"
+                value={garage.licensePlate || ''}
+                onChange={(e) =>
+                  setGarage((prev) => ({
+                    ...prev,
+                    licensePlate: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''),
+                  }))
+                }
+                placeholder="RACER"
+                className="w-28 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-xs font-bold tracking-widest text-sky-300 uppercase focus:outline-none focus:border-sky-500"
               />
+            </div>
+
+            <div className="flex items-center gap-2 ml-auto">
+              {onStartRace && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await handleSaveAndEquip();
+                    onStartRace();
+                  }}
+                  className="rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 px-3.5 py-2 text-xs font-bold text-slate-200 transition"
+                >
+                  Test on Track
+                </button>
+              )}
               <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition"
+                type="button"
+                disabled={saving}
+                onClick={handleSaveAndEquip}
+                data-testid="garage-save-btn"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-emerald-500 hover:from-sky-400 hover:to-emerald-400 disabled:opacity-60 px-4 py-2 text-xs font-black text-slate-950 transition shadow-lg shadow-sky-500/20"
               >
-                APPLY
+                <Check className="w-3.5 h-3.5" />
+                {saving ? 'Saving...' : 'Save & Equip'}
               </button>
-            </form>
+            </div>
           </div>
 
-          {/* Paint & Underglow Chooser */}
-          <div className="p-5 rounded-3xl bg-slate-950/90 border border-slate-800/80 shadow-xl space-y-4">
-            <div>
-              <h4 className="text-sm font-extrabold text-white flex items-center gap-2 mb-2">
-                <Palette size={16} className="text-emerald-400" />
-                <span>Body Paint Finish</span>
-              </h4>
-              <div className="flex flex-wrap items-center gap-2">
-                {paintPresets.map((hex) => (
-                  <button
-                    key={hex}
-                    onClick={() => handleColorChange(hex)}
-                    className={`w-7 h-7 rounded-full border-2 transition ${
-                      garage.paintColor === hex ? 'border-white scale-110 shadow-md' : 'border-black/50'
-                    }`}
-                    style={{ backgroundColor: hex }}
-                  />
-                ))}
-              </div>
+          {feedback && (
+            <div
+              className={`rounded-xl border px-3.5 py-2 text-xs font-medium ${
+                feedback.type === 'error'
+                  ? 'border-rose-500/40 bg-rose-950/35 text-rose-200'
+                  : 'border-emerald-500/40 bg-emerald-950/35 text-emerald-200'
+              }`}
+            >
+              {feedback.text}
             </div>
+          )}
+        </div>
 
-            <div className="pt-3 border-t border-slate-800">
-              <h4 className="text-sm font-extrabold text-white flex items-center gap-2 mb-2">
-                <Sparkles size={16} className="text-cyan-400" />
-                <span>Neon Underglow Aura</span>
-              </h4>
-              <div className="flex flex-wrap items-center gap-2">
-                {['#c084fc', '#38bdf8', '#4ade80', '#f43f5e', '#fde047', '#fb923c'].map((hex) => (
-                  <button
-                    key={hex}
-                    onClick={() => handleUnderglowChange(hex)}
-                    className={`w-7 h-7 rounded-full border-2 transition ${
-                      garage.neonUnderglow === hex ? 'border-white scale-110 shadow-md' : 'border-black/50'
+        {/* Customization Panel */}
+        <div className="lg:col-span-5 rounded-3xl border border-slate-800 bg-slate-950/90 p-4 flex flex-col gap-3">
+          {/* Tabs */}
+          <div className="flex flex-wrap gap-1.5 border-b border-slate-800 pb-3">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                    active
+                      ? 'bg-sky-500 text-slate-950'
+                      : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Tab Content */}
+          <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+            {activeTab === 'cars' &&
+              CAR_CATALOG.map((car) => {
+                const owned = unlockedCars.has(car.id);
+                const equipped = garage.selectedCarId === car.id;
+                const busy = unlockingId === car.id;
+                return (
+                  <div
+                    key={car.id}
+                    className={`rounded-2xl border p-3 flex items-center justify-between gap-3 transition ${
+                      equipped
+                        ? 'border-sky-400 bg-sky-950/30'
+                        : 'border-slate-800 bg-slate-900/60'
                     }`}
-                    style={{ backgroundColor: hex }}
-                  />
-                ))}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <img
+                        src={car.image}
+                        alt={car.name}
+                        className="w-16 h-11 rounded-xl object-cover bg-slate-950 border border-slate-800 shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-xs text-white truncate">{car.name}</span>
+                          <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[9px] font-bold text-sky-300">
+                            {car.tier}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 truncate">{car.description}</p>
+                        {!owned && (
+                          <p className="text-[10px] text-amber-300 font-semibold mt-0.5">
+                            Lv {car.minLevel} · {car.costCoins} Coins
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {owned ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setGarage((prev) => ({
+                            ...prev,
+                            selectedCarId: car.id,
+                          }))
+                        }
+                        className={`rounded-xl px-3 py-1.5 text-xs font-bold shrink-0 transition ${
+                          equipped
+                            ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300'
+                            : 'bg-sky-500 hover:bg-sky-400 text-slate-950'
+                        }`}
+                      >
+                        {equipped ? 'Equipped' : 'Select'}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleUnlockItem('car', car.id, car)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 px-3 py-1.5 text-xs font-bold text-amber-300 shrink-0 transition"
+                      >
+                        {busy ? <Sparkles className="w-3 h-3 animate-spin" /> : <Unlock className="w-3 h-3" />}
+                        {car.costCoins}c
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+
+            {activeTab === 'paint' && (
+              <div className="grid grid-cols-2 gap-2">
+                {PAINT_PRESETS.map((p) => {
+                  const owned = isCosmeticUnlocked(p);
+                  const equipped = garage.paintColor === p.value;
+                  return (
+                    <button
+                      key={p.key}
+                      type="button"
+                      disabled={unlockingId === p.key}
+                      onClick={() =>
+                        owned
+                          ? setGarage((prev) => ({ ...prev, paintColor: p.value }))
+                          : handleUnlockItem('cosmetic', p.key, p)
+                      }
+                      className={`rounded-2xl border p-2.5 flex items-center justify-between gap-2 text-left transition ${
+                        equipped
+                          ? 'border-sky-400 bg-sky-950/35'
+                          : 'border-slate-800 bg-slate-900/60 hover:border-slate-700'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="w-6 h-6 rounded-full border border-white/30 shrink-0"
+                          style={{ backgroundColor: p.value }}
+                        />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-white truncate">{p.label}</div>
+                          <div className="text-[10px] text-slate-400">
+                            {owned ? (equipped ? 'Active' : 'Unlocked') : `Lv${p.minLevel} · ${p.costCoins}c`}
+                          </div>
+                        </div>
+                      </div>
+                      {!owned && <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
+                    </button>
+                  );
+                })}
               </div>
-            </div>
+            )}
+
+            {activeTab === 'neon' && (
+              <div className="grid grid-cols-2 gap-2">
+                {NEON_PRESETS.map((n) => {
+                  const owned = isCosmeticUnlocked(n);
+                  const equipped = garage.neonUnderglow === n.value;
+                  return (
+                    <button
+                      key={n.key}
+                      type="button"
+                      disabled={unlockingId === n.key}
+                      onClick={() =>
+                        owned
+                          ? setGarage((prev) => ({ ...prev, neonUnderglow: n.value }))
+                          : handleUnlockItem('cosmetic', n.key, n)
+                      }
+                      className={`rounded-2xl border p-2.5 flex items-center justify-between gap-2 text-left transition ${
+                        equipped
+                          ? 'border-sky-400 bg-sky-950/35'
+                          : 'border-slate-800 bg-slate-900/60 hover:border-slate-700'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="w-6 h-6 rounded-full border border-white/40 shrink-0"
+                          style={{ backgroundColor: n.value, boxShadow: `0 0 12px ${n.value}` }}
+                        />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-white truncate">{n.label}</div>
+                          <div className="text-[10px] text-slate-400">
+                            {owned ? (equipped ? 'Active' : 'Unlocked') : `Lv${n.minLevel} · ${n.costCoins}c`}
+                          </div>
+                        </div>
+                      </div>
+                      {!owned && <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {activeTab === 'decal' &&
+              DECAL_PRESETS.map((d) => {
+                const owned = isCosmeticUnlocked(d);
+                const equipped = garage.decalId === d.value;
+                return (
+                  <div
+                    key={d.key}
+                    className={`rounded-2xl border p-3 flex items-center justify-between transition ${
+                      equipped ? 'border-sky-400 bg-sky-950/30' : 'border-slate-800 bg-slate-900/60'
+                    }`}
+                  >
+                    <div>
+                      <div className="text-xs font-bold text-white">{d.label}</div>
+                      <div className="text-[10px] text-slate-400">
+                        {owned ? 'Ready to apply' : `Requires Level ${d.minLevel} · ${d.costCoins} Coins`}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={unlockingId === d.key}
+                      onClick={() =>
+                        owned
+                          ? setGarage((prev) => ({ ...prev, decalId: d.value }))
+                          : handleUnlockItem('cosmetic', d.key, d)
+                      }
+                      className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                        equipped
+                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                          : owned
+                            ? 'bg-sky-500 hover:bg-sky-400 text-slate-950'
+                            : 'bg-amber-500/15 border border-amber-500/40 text-amber-300'
+                      }`}
+                    >
+                      {equipped ? 'Equipped' : owned ? 'Apply' : `${d.costCoins}c`}
+                    </button>
+                  </div>
+                );
+              })}
+
+            {activeTab === 'wheel' &&
+              WHEEL_PRESETS.map((w) => {
+                const owned = isCosmeticUnlocked(w);
+                const equipped = garage.wheelId === w.value;
+                return (
+                  <div
+                    key={w.key}
+                    className={`rounded-2xl border p-3 flex items-center justify-between transition ${
+                      equipped ? 'border-sky-400 bg-sky-950/30' : 'border-slate-800 bg-slate-900/60'
+                    }`}
+                  >
+                    <div>
+                      <div className="text-xs font-bold text-white">{w.label}</div>
+                      <div className="text-[10px] text-slate-400">
+                        {owned ? 'Ready to mount' : `Requires Level ${w.minLevel} · ${w.costCoins} Coins`}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={unlockingId === w.key}
+                      onClick={() =>
+                        owned
+                          ? setGarage((prev) => ({ ...prev, wheelId: w.value }))
+                          : handleUnlockItem('cosmetic', w.key, w)
+                      }
+                      className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                        equipped
+                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                          : owned
+                            ? 'bg-sky-500 hover:bg-sky-400 text-slate-950'
+                            : 'bg-amber-500/15 border border-amber-500/40 text-amber-300'
+                      }`}
+                    >
+                      {equipped ? 'Mounted' : owned ? 'Mount' : `${w.costCoins}c`}
+                    </button>
+                  </div>
+                );
+              })}
           </div>
         </div>
       </div>
     </div>
   );
-};
-
-export default GarageView;
+}

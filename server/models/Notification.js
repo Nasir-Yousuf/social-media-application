@@ -28,6 +28,7 @@ const notificationSchema = new mongoose.Schema(
         'everyone_mention',
         'typing_challenge',
         'typing_challenge_result',
+        'race_room_invite',
         'new_post',
         'new_question',
       ],
@@ -52,6 +53,15 @@ const notificationSchema = new mongoose.Schema(
     typingChallenge: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'TypingChallenge',
+    },
+    raceRoomCode: {
+      type: String,
+      default: null,
+    },
+    raceRoomMeta: {
+      roomName: { type: String, default: '' },
+      mode: { type: String, default: '' },
+      difficulty: { type: String, default: '' },
     },
     read: {
       type: Boolean,

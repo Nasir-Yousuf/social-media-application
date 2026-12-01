@@ -537,7 +537,18 @@ export const CallProvider = ({ children }) => {
       } catch {}
     };
 
-    const createActivePeerConnection = async (callId, targetPeerId, stream) => {
+    const createActivePeerConnection = async (callId, targetPeerId, providedStream = null) => {
+      let stream = providedStream || localStreamRef.current;
+      const hasLiveTracks = stream && stream.getAudioTracks().some((t) => t.readyState === "live");
+      if (!hasLiveTracks) {
+        stream = await getLocalAudioStream(selectedAudioInput || null);
+        localStreamRef.current = stream;
+        setLocalAudioStream(stream);
+      }
+      stream.getAudioTracks().forEach((track) => {
+        track.enabled = true;
+      });
+
       if (peerConnectionRef.current) {
         try {
           peerConnectionRef.current.close();
@@ -547,7 +558,7 @@ export const CallProvider = ({ children }) => {
 
       isRemoteDescriptionSetRef.current = false;
       makingOfferRef.current = false;
-      setCallConnectionState("connecting");
+      setCallConnectionState("negotiating");
       setIceCandidateType("");
 
       const iceConfig = await fetchIceServers(api);
@@ -590,9 +601,10 @@ export const CallProvider = ({ children }) => {
           }
         },
         onConnectionStateChange: async (connState) => {
-          setCallConnectionState(connState);
-
-          if (connState === "connected" || connState === "completed") {
+          if (connState === "checking") {
+            setCallConnectionState("negotiating");
+          } else if (connState === "connected" || connState === "completed") {
+            setCallConnectionState("connected");
             iceRestartAttemptsRef.current = 0;
             if (disconnectGraceTimerRef.current) {
               clearTimeout(disconnectGraceTimerRef.current);
@@ -600,12 +612,15 @@ export const CallProvider = ({ children }) => {
             }
             detectSelectedCandidateType(pc);
             return;
+          } else {
+            setCallConnectionState(connState);
           }
 
           const triggerRestart = async () => {
             if (!peerConnectionRef.current || peerConnectionRef.current !== pc) return;
             if (iceRestartAttemptsRef.current < 3) {
               iceRestartAttemptsRef.current += 1;
+              setCallConnectionState("reconnecting");
               try {
                 makingOfferRef.current = true;
                 const offer = await restartIce(pc);
@@ -621,12 +636,14 @@ export const CallProvider = ({ children }) => {
                 makingOfferRef.current = false;
               }
             } else if (activeCallRef.current?.callId === callId) {
+              setCallConnectionState("failed");
               showToast("Audio connection lost", "error");
               cleanupCallResources();
             }
           };
 
           if (connState === "disconnected") {
+            setCallConnectionState("reconnecting");
             if (disconnectGraceTimerRef.current) {
               clearTimeout(disconnectGraceTimerRef.current);
             }
@@ -651,12 +668,15 @@ export const CallProvider = ({ children }) => {
       return pc;
     };
 
-    const unsubInitiated = socketService.on("call:initiated", ({ callId, status }) => {
-      if (status === "ringing") {
+    const unsubInitiated = socketService.on("call:initiated", ({ callId, online, status }) => {
+      if (online || status === "ringing") {
+        setCallConnectionState("ringing");
         sounds.startOutgoingRing();
+      } else {
+        setCallConnectionState("signaling");
       }
       setActiveCall((prev) =>
-        prev && prev.callId === callId ? { ...prev, status: status || prev.status } : prev,
+        prev && prev.callId === callId ? { ...prev, status: status || (online ? "ringing" : prev.status) } : prev,
       );
     });
 
@@ -773,7 +793,7 @@ export const CallProvider = ({ children }) => {
               await pc.setLocalDescription({ type: "rollback" }).catch(() => {});
             }
 
-            await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+            await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp || signal));
             isRemoteDescriptionSetRef.current = true;
             await flushPendingCandidates(callId, pc);
 
@@ -792,7 +812,7 @@ export const CallProvider = ({ children }) => {
           } else if (signal.type === "answer") {
             const pc = peerConnectionRef.current;
             if (pc && pc.signalingState === "have-local-offer") {
-              await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+              await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp || signal));
               isRemoteDescriptionSetRef.current = true;
               await flushPendingCandidates(callId, pc);
             }
@@ -1000,6 +1020,9 @@ export const CallProvider = ({ children }) => {
             socketService,
             iceServers: iceConfig,
             selectedAudioOutput,
+            url: mediaToken?.url,
+            token: mediaToken?.token,
+            canPublish: mediaToken?.canPublish ?? (myRole !== "LISTENER"),
           },
           localStreamRef.current,
           {

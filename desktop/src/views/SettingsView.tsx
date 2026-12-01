@@ -18,17 +18,20 @@ import {
   Smartphone,
   AlertTriangle,
   Activity,
+  Palette,
+  Database,
 } from 'lucide-react';
 import { useTheme, ThemeMode } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useMesh } from '../mesh/context/MeshContext';
 import { PRODUCTION_BACKEND_URL, LOCAL_BACKEND_URL, getBaseUrl, api } from '../api/client';
+import { desktopDb } from '../services/desktopDb';
 
 export const SettingsView: React.FC = () => {
   const navigate = useNavigate();
-  const { theme, setTheme } = useTheme();
+  const { theme, themes, setTheme, openThemeModal } = useTheme();
   const { user, logout, checkAuth } = useAuth();
-  const { identity, settings: meshSettings, updateSettings, clearAllData } = useMesh();
+  const { identity, clearAllData } = useMesh();
 
   const [apiUrl, setApiUrl] = useState<string>(() => {
     return localStorage.getItem('pulse518_api_url') || getBaseUrl();
@@ -43,6 +46,7 @@ export const SettingsView: React.FC = () => {
   const [deleteError, setDeleteError] = useState<string>('');
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
   const [privacyMessage, setPrivacyMessage] = useState<string>('');
+  const [vacuumResult, setVacuumResult] = useState<string>('');
 
   const handleExportData = async () => {
     setIsExporting(true);
@@ -119,69 +123,83 @@ export const SettingsView: React.FC = () => {
     setTimeout(() => setSavedApiNotice(false), 2500);
   };
 
+  const handleVacuumDb = async () => {
+    const res = await desktopDb.vacuumAndPruneDatabase();
+    setVacuumResult(`Pruned ${res.pruned_packets} stale packets and ${res.pruned_posts} cached posts.`);
+    setTimeout(() => setVacuumResult(''), 4000);
+  };
+
   return (
     <div className="h-full flex flex-col p-6 space-y-6 overflow-y-auto max-w-4xl mx-auto">
       {/* Header */}
       <div>
-        <h2 className="text-lg font-bold text-neutral-100 flex items-center gap-2">
-          <SettingsIcon className="w-5 h-5 text-sky-400" />
+        <h2 className="text-lg font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
+          <SettingsIcon className="w-5 h-5 text-sky-500" />
           Desktop Settings & Preferences
         </h2>
-        <p className="text-xs text-neutral-400">
-          Configure appearance, backend endpoints, keyboard shortcuts, and Clearfeed Mesh offline controls.
+        <p className="text-xs text-neutral-500 dark:text-neutral-400">
+          Configure appearance, backend endpoints, keyboard shortcuts, SQLite cache, and Clearfeed Mesh offline controls.
         </p>
       </div>
 
       {/* 1. Appearance / Theme */}
-      <div className="bg-neutral-900/50 border border-neutral-800 rounded-2xl p-5 space-y-4">
-        <div className="flex items-center gap-2 text-sm font-bold text-neutral-200">
-          <Moon className="w-4 h-4 text-sky-400" />
-          Appearance & Themes
+      <div className="bg-white dark:bg-[#121519] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-sm font-bold text-neutral-900 dark:text-neutral-200">
+            <Moon className="w-4 h-4 text-sky-500" />
+            Appearance & Themes (6 ClearUI Flavors)
+          </div>
+          <button
+            type="button"
+            onClick={openThemeModal}
+            className="px-3 py-1.5 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 text-sky-600 dark:text-sky-400 border border-sky-500/25 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
+          >
+            <Palette className="w-3.5 h-3.5" />
+            Preview Studio
+          </button>
         </div>
-        <p className="text-xs text-neutral-400">
-          Tailor your desktop environment with curated high-contrast or low-strain palettes.
+        <p className="text-xs text-neutral-500 dark:text-neutral-400">
+          Tailor your desktop environment with the same 6 ClearUI palettes available on the web.
         </p>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {[
-            { id: 'dark', label: 'Dark (Lights Out)', color: '#000000', border: 'border-neutral-800' },
-            { id: 'dim', label: 'Dim Navy', color: '#15202b', border: 'border-blue-900/60' },
-            { id: 'emerald', label: 'Hacker Emerald', color: '#080f0c', border: 'border-emerald-900/60' },
-            { id: 'light', label: 'Crisp Light', color: '#ffffff', border: 'border-neutral-300' },
-          ].map((item) => (
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+          {themes.map((item) => (
             <button
               key={item.id}
               onClick={() => setTheme(item.id as ThemeMode)}
               className={`p-3.5 rounded-xl border flex flex-col justify-between h-20 transition text-left cursor-pointer ${
                 theme === item.id
-                  ? 'border-sky-500 ring-2 ring-sky-500/20 bg-neutral-950'
-                  : 'border-neutral-800 hover:border-neutral-700 bg-neutral-950/40'
+                  ? 'border-sky-500 ring-2 ring-sky-500/20 bg-neutral-100 dark:bg-neutral-950'
+                  : 'border-neutral-200 dark:border-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-700 bg-neutral-50 dark:bg-neutral-950/40'
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="w-4 h-4 rounded-full border border-neutral-700" style={{ backgroundColor: item.color }} />
-                {theme === item.id && <Check className="w-4 h-4 text-sky-400" />}
+                <span className="w-4 h-4 rounded-full border border-neutral-400 dark:border-neutral-700" style={{ backgroundColor: item.bg }} />
+                {theme === item.id && <Check className="w-4 h-4 text-sky-500" />}
               </div>
-              <span className="text-xs font-semibold text-neutral-200">{item.label}</span>
+              <div>
+                <span className="text-xs font-semibold text-neutral-900 dark:text-neutral-200 block">{item.name}</span>
+                <span className="text-[10px] text-neutral-500 dark:text-neutral-400">{item.subtitle}</span>
+              </div>
             </button>
           ))}
         </div>
       </div>
 
       {/* 2. Backend & API Endpoint */}
-      <div className="bg-neutral-900/50 border border-neutral-800 rounded-2xl p-5 space-y-4">
+      <div className="bg-white dark:bg-[#121519] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 space-y-4">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm font-bold text-neutral-200">
-            <Server className="w-4 h-4 text-sky-400" />
+          <div className="flex items-center gap-2 text-sm font-bold text-neutral-900 dark:text-neutral-200">
+            <Server className="w-4 h-4 text-sky-500" />
             Clearfeed Backend API Endpoint
           </div>
           {savedApiNotice && (
-            <span className="text-xs text-emerald-400 flex items-center gap-1">
+            <span className="text-xs text-emerald-500 flex items-center gap-1">
               <Check className="w-3.5 h-3.5" /> Endpoint Updated
             </span>
           )}
         </div>
-        <p className="text-xs text-neutral-400">
+        <p className="text-xs text-neutral-500 dark:text-neutral-400">
           Switch between production cloud backend and local development servers without rebuilding the binary.
         </p>
 
@@ -192,17 +210,17 @@ export const SettingsView: React.FC = () => {
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
                 apiUrl === PRODUCTION_BACKEND_URL
                   ? 'bg-sky-500 text-white'
-                  : 'bg-neutral-950 border border-neutral-800 text-neutral-300 hover:border-neutral-700'
+                  : 'bg-neutral-100 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:border-neutral-300 dark:hover:border-neutral-700'
               }`}
             >
-              Railway Cloud (Production)
+              Clearfeed Cloud (Render)
             </button>
             <button
               onClick={() => handleSaveApiUrl(LOCAL_BACKEND_URL)}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
                 apiUrl === LOCAL_BACKEND_URL
                   ? 'bg-sky-500 text-white'
-                  : 'bg-neutral-950 border border-neutral-800 text-neutral-300 hover:border-neutral-700'
+                  : 'bg-neutral-100 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:border-neutral-300 dark:hover:border-neutral-700'
               }`}
             >
               Local Server (http://localhost:5180/api)
@@ -215,7 +233,7 @@ export const SettingsView: React.FC = () => {
               value={apiUrl}
               onChange={(e) => setApiUrl(e.target.value)}
               placeholder="Custom API URL..."
-              className="flex-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs font-mono text-neutral-200 focus:outline-none focus:border-sky-500"
+              className="flex-1 bg-neutral-100 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl px-3 py-2 text-xs font-mono text-neutral-900 dark:text-neutral-200 focus:outline-none focus:border-sky-500"
             />
             <button
               onClick={() => handleSaveApiUrl(apiUrl)}
@@ -225,7 +243,7 @@ export const SettingsView: React.FC = () => {
             </button>
             <button
               onClick={handleResetApiUrl}
-              className="px-3 py-2 bg-neutral-900 hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 border border-neutral-800 rounded-xl text-xs font-semibold transition cursor-pointer"
+              className="px-3 py-2 bg-neutral-100 dark:bg-neutral-900 hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200 border border-neutral-200 dark:border-neutral-800 rounded-xl text-xs font-semibold transition cursor-pointer"
             >
               Reset
             </button>
@@ -233,18 +251,18 @@ export const SettingsView: React.FC = () => {
         </div>
       </div>
 
-      {/* 3. Notifications & Privacy */}
-      <div className="bg-neutral-900/50 border border-neutral-800 rounded-2xl p-5 space-y-4">
-        <div className="flex items-center gap-2 text-sm font-bold text-neutral-200">
-          <Bell className="w-4 h-4 text-sky-400" />
-          Notifications & Privacy
+      {/* 3. Notifications & SQLite Maintenance */}
+      <div className="bg-white dark:bg-[#121519] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 space-y-4">
+        <div className="flex items-center gap-2 text-sm font-bold text-neutral-900 dark:text-neutral-200">
+          <Bell className="w-4 h-4 text-sky-500" />
+          Notifications & Local SQLite Cache
         </div>
 
         <div className="space-y-3">
-          <label className="flex items-center justify-between text-xs text-neutral-300 cursor-pointer">
+          <label className="flex items-center justify-between text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer">
             <div>
-              <p className="font-semibold text-neutral-200">Desktop Notifications</p>
-              <p className="text-[11px] text-neutral-400">Receive alert when messages and mentions arrive.</p>
+              <p className="font-semibold text-neutral-900 dark:text-neutral-200">Desktop Notifications</p>
+              <p className="text-[11px] text-neutral-500 dark:text-neutral-400">Receive alert when messages and mentions arrive.</p>
             </div>
             <input
               type="checkbox"
@@ -254,10 +272,10 @@ export const SettingsView: React.FC = () => {
             />
           </label>
 
-          <label className="flex items-center justify-between text-xs text-neutral-300 cursor-pointer">
+          <label className="flex items-center justify-between text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer">
             <div>
-              <p className="font-semibold text-neutral-200">Show Message Previews</p>
-              <p className="text-[11px] text-neutral-400">Display message text in desktop alert banners.</p>
+              <p className="font-semibold text-neutral-900 dark:text-neutral-200">Show Message Previews</p>
+              <p className="text-[11px] text-neutral-500 dark:text-neutral-400">Display message text in desktop alert banners.</p>
             </div>
             <input
               type="checkbox"
@@ -266,31 +284,51 @@ export const SettingsView: React.FC = () => {
               className="rounded text-sky-500 focus:ring-0"
             />
           </label>
+
+          <div className="pt-2 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-200 flex items-center gap-1.5">
+                <Database className="w-3.5 h-3.5 text-emerald-500" />
+                Local SQLite Offline Database
+              </p>
+              <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                {vacuumResult || 'Prune expired mesh packets (>48h) and keep cached posts compact.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleVacuumDb}
+              className="px-3 py-1.5 rounded-xl bg-neutral-100 dark:bg-neutral-900 hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 border border-neutral-200 dark:border-neutral-800 text-xs font-semibold transition cursor-pointer"
+            >
+              Vacuum & Prune
+            </button>
+          </div>
         </div>
       </div>
 
       {/* 4. Keyboard Shortcuts */}
-      <div className="bg-neutral-900/50 border border-neutral-800 rounded-2xl p-5 space-y-3">
-        <div className="flex items-center gap-2 text-sm font-bold text-neutral-200">
-          <Keyboard className="w-4 h-4 text-sky-400" />
+      <div className="bg-white dark:bg-[#121519] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 space-y-3">
+        <div className="flex items-center gap-2 text-sm font-bold text-neutral-900 dark:text-neutral-200">
+          <Keyboard className="w-4 h-4 text-sky-500" />
           Desktop Keyboard Shortcuts
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
           {[
-            { key: 'Ctrl + K', desc: 'Focus Search / Command Palette' },
-            { key: 'Ctrl + N', desc: 'New Message / Post Composer' },
-            { key: 'Ctrl + M', desc: 'Quick Switch to Clearfeed Mesh' },
+            { key: 'Ctrl + 1..5', desc: 'Switch Home, CodeHub, Learn, Messages, Mesh' },
+            { key: 'Ctrl + K', desc: 'Search Posts, Code & Members' },
+            { key: 'Ctrl + T / Ctrl + P', desc: 'Open Typing Arena / Code Practice' },
+            { key: 'Ctrl + M', desc: 'Quick Switch to Bluetooth Mesh' },
             { key: 'Ctrl + B', desc: 'Toggle Sidebar Collapse' },
+            { key: 'Ctrl + Shift + M', desc: 'Mute / Unmute Active Voice Call' },
             { key: 'Ctrl + ,', desc: 'Open Settings' },
-            { key: 'Esc', desc: 'Close dialogs or clear focus' },
           ].map((item) => (
             <div
               key={item.key}
-              className="flex items-center justify-between p-2.5 bg-neutral-950/60 rounded-xl border border-neutral-800/80"
+              className="flex items-center justify-between p-2.5 bg-neutral-50 dark:bg-neutral-950/60 rounded-xl border border-neutral-200 dark:border-neutral-800/80"
             >
-              <span className="text-neutral-400">{item.desc}</span>
-              <kbd className="px-2 py-0.5 bg-neutral-800 text-neutral-200 font-mono text-[11px] rounded border border-neutral-700">
+              <span className="text-neutral-600 dark:text-neutral-400">{item.desc}</span>
+              <kbd className="px-2 py-0.5 bg-white dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 font-mono text-[11px] rounded border border-neutral-200 dark:border-neutral-700">
                 {item.key}
               </kbd>
             </div>
@@ -328,18 +366,18 @@ export const SettingsView: React.FC = () => {
 
       {/* 6. Privacy & Data Ownership */}
       {user && (
-        <div className="bg-neutral-900/50 border border-neutral-800 rounded-2xl p-5 space-y-4">
-          <div className="flex items-center gap-2 text-sm font-bold text-neutral-200">
-            <Shield className="w-4 h-4 text-sky-400" />
+        <div className="bg-white dark:bg-[#121519] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 space-y-4">
+          <div className="flex items-center gap-2 text-sm font-bold text-neutral-900 dark:text-neutral-200">
+            <Shield className="w-4 h-4 text-sky-500" />
             Privacy & Data Ownership
           </div>
-          <p className="text-xs text-neutral-400">
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
             Export your entire personal archive, invalidate active sessions across all devices, or delete your account under GDPR / Right to be Forgotten.
           </p>
 
           {privacyMessage && (
-            <div className="p-3 bg-sky-950/40 border border-sky-500/30 rounded-xl text-xs text-sky-300 flex items-center gap-2">
-              <Check className="w-4 h-4 text-sky-400" />
+            <div className="p-3 bg-sky-500/10 border border-sky-500/30 rounded-xl text-xs text-sky-600 dark:text-sky-300 flex items-center gap-2">
+              <Check className="w-4 h-4 text-sky-500" />
               {privacyMessage}
             </div>
           )}
@@ -349,14 +387,14 @@ export const SettingsView: React.FC = () => {
             <button
               onClick={handleExportData}
               disabled={isExporting}
-              className="p-3.5 bg-neutral-950/50 hover:bg-neutral-950 border border-neutral-800 hover:border-neutral-700 rounded-xl flex items-center justify-between transition cursor-pointer text-left"
+              className="p-3.5 bg-neutral-50 dark:bg-neutral-950/50 hover:bg-neutral-100 dark:hover:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-700 rounded-xl flex items-center justify-between transition cursor-pointer text-left"
             >
               <div>
-                <div className="text-xs font-semibold text-neutral-200 flex items-center gap-1.5">
-                  <Download className="w-3.5 h-3.5 text-sky-400" />
+                <div className="text-xs font-semibold text-neutral-900 dark:text-neutral-200 flex items-center gap-1.5">
+                  <Download className="w-3.5 h-3.5 text-sky-500" />
                   {isExporting ? 'Preparing Archive...' : 'Download My Data (JSON)'}
                 </div>
-                <div className="text-[11px] text-neutral-400 mt-0.5">
+                <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
                   Full export of posts, code snippets, progress & bookmarks
                 </div>
               </div>
@@ -366,14 +404,14 @@ export const SettingsView: React.FC = () => {
             <button
               onClick={handleLogoutAll}
               disabled={isRevoking}
-              className="p-3.5 bg-neutral-950/50 hover:bg-neutral-950 border border-amber-900/40 hover:border-amber-700/60 rounded-xl flex items-center justify-between transition cursor-pointer text-left"
+              className="p-3.5 bg-neutral-50 dark:bg-neutral-950/50 hover:bg-neutral-100 dark:hover:bg-neutral-950 border border-amber-500/30 hover:border-amber-500/60 rounded-xl flex items-center justify-between transition cursor-pointer text-left"
             >
               <div>
-                <div className="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
-                  <Smartphone className="w-3.5 h-3.5 text-amber-400" />
+                <div className="text-xs font-semibold text-amber-600 dark:text-amber-300 flex items-center gap-1.5">
+                  <Smartphone className="w-3.5 h-3.5 text-amber-500" />
                   {isRevoking ? 'Revoking...' : 'Log Out of All Devices'}
                 </div>
-                <div className="text-[11px] text-neutral-400 mt-0.5">
+                <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
                   Invalidate all sessions across Web, Android, and Windows
                 </div>
               </div>
@@ -435,19 +473,19 @@ export const SettingsView: React.FC = () => {
       )}
 
       {/* 7. Hardware & Network Diagnostics */}
-      <div className="bg-neutral-900/50 border border-neutral-800 rounded-2xl p-5 flex items-center justify-between">
+      <div className="bg-white dark:bg-[#121519] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 flex items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-sm font-bold text-neutral-200">
-            <Activity className="w-4 h-4 text-emerald-400" />
+          <div className="flex items-center gap-2 text-sm font-bold text-neutral-900 dark:text-neutral-200">
+            <Activity className="w-4 h-4 text-emerald-500" />
             System Diagnostics & Field Test Harness
           </div>
-          <p className="text-xs text-neutral-400">
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
             Verify real microphone capture, WebRTC STUN/TURN ICE traversal, and Clearfeed Mesh (CFM1) physical peer pings.
           </p>
         </div>
         <button
           onClick={() => navigate('/diagnostics')}
-          className="px-4 py-2 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-2"
+          className="px-4 py-2 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-2 shrink-0"
         >
           <Activity className="w-3.5 h-3.5" />
           Open Diagnostics
@@ -455,9 +493,9 @@ export const SettingsView: React.FC = () => {
       </div>
 
       {/* 8. Account & Application Info */}
-      <div className="bg-neutral-900/50 border border-neutral-800 rounded-2xl p-5 flex items-center justify-between">
+      <div className="bg-white dark:bg-[#121519] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 flex items-center justify-between">
         <div>
-          <h4 className="text-xs font-bold text-neutral-200">Clearfeed Desktop</h4>
+          <h4 className="text-xs font-bold text-neutral-900 dark:text-neutral-200">Clearfeed Desktop</h4>
           <p className="text-[11px] text-neutral-500">
             Version 2.0.0 • Tauri 2 + Rust + React 19 Architecture
           </p>
@@ -466,7 +504,7 @@ export const SettingsView: React.FC = () => {
         {user && (
           <button
             onClick={logout}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-800 hover:bg-rose-500/20 hover:text-rose-400 text-neutral-300 rounded-xl text-xs font-semibold transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-rose-500/20 hover:text-rose-500 text-neutral-700 dark:text-neutral-300 rounded-xl text-xs font-semibold transition cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             Sign Out Online Account

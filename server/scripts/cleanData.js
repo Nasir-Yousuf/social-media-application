@@ -18,6 +18,8 @@ const Bookmark = require('../models/Bookmark');
 const TypingChallenge = require('../models/TypingChallenge');
 const TypingResult = require('../models/TypingResult');
 const TypingProfile = require('../models/TypingProfile');
+const RaceRoom = require('../models/RaceRoom');
+const RaceSession = require('../models/RaceSession');
 
 async function cleanAllData({ exitOnComplete = true } = {}) {
   const isConnected = mongoose.connection.readyState === 1;
@@ -48,6 +50,8 @@ async function cleanAllData({ exitOnComplete = true } = {}) {
       challengesRes,
       resultsRes,
       profilesRes,
+      raceRoomsRes,
+      raceSessionsRes,
     ] = await Promise.all([
       User.deleteMany({}),
       Post.deleteMany({}),
@@ -61,6 +65,8 @@ async function cleanAllData({ exitOnComplete = true } = {}) {
       TypingChallenge.deleteMany({}),
       TypingResult.deleteMany({}),
       TypingProfile.deleteMany({}),
+      RaceRoom.deleteMany({}),
+      RaceSession.deleteMany({}),
     ]);
 
     const summary = {
@@ -76,6 +82,8 @@ async function cleanAllData({ exitOnComplete = true } = {}) {
       TypingChallenges: challengesRes.deletedCount,
       TypingResults: resultsRes.deletedCount,
       TypingProfiles: profilesRes.deletedCount,
+      RaceRooms: raceRoomsRes.deletedCount,
+      RaceSessions: raceSessionsRes.deletedCount,
     };
 
 

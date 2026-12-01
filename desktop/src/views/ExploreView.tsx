@@ -49,23 +49,23 @@ export const ExploreView: React.FC = () => {
 
   return (
     <div className="h-full flex flex-col p-4 sm:p-6 space-y-6 overflow-y-auto max-w-4xl mx-auto font-sans">
-      <div className="flex items-center justify-between pb-4 border-b border-neutral-800">
+      <div className="flex items-center justify-between pb-4 border-b border-neutral-200 dark:border-neutral-800">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-sky-500/10 text-sky-400 border border-sky-500/20">
+          <div className="p-2.5 rounded-xl bg-sky-500/10 text-sky-500 border border-sky-500/20">
             <Compass className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-neutral-100">
+            <h2 className="text-lg font-bold text-neutral-900 dark:text-neutral-100">
               Discover & Explore
             </h2>
-            <p className="text-xs text-neutral-400">
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">
               Trending questions, study topics, and discussions across your cohort.
             </p>
           </div>
         </div>
         <button
           onClick={fetchExplore}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-neutral-300 rounded-xl text-xs font-semibold transition cursor-pointer border border-neutral-800"
+          className="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-[#121519] hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300 rounded-xl text-xs font-semibold transition cursor-pointer border border-neutral-200 dark:border-neutral-800"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           Refresh
@@ -74,7 +74,7 @@ export const ExploreView: React.FC = () => {
 
       {/* Topic Filter Pills */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-        <span className="text-xs font-bold text-neutral-400 flex items-center gap-1 shrink-0">
+        <span className="text-xs font-bold text-neutral-500 dark:text-neutral-400 flex items-center gap-1 shrink-0">
           <Tag className="w-3.5 h-3.5" /> Topics:
         </span>
         {selectedTag && (
@@ -93,7 +93,7 @@ export const ExploreView: React.FC = () => {
             className={`px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer shrink-0 ${
               selectedTag === tag
                 ? 'bg-sky-500 text-white font-bold'
-                : 'bg-neutral-900 text-neutral-400 hover:text-white border border-neutral-800 hover:bg-neutral-800'
+                : 'bg-white dark:bg-[#121519] text-neutral-700 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-800'
             }`}
           >
             #{tag}

@@ -12,8 +12,41 @@ class DesktopSocketService {
   }
 
   public getSocketServerUrl(): string {
+    if (typeof window !== 'undefined') {
+      const custom = localStorage.getItem('pulse518_api_url');
+      if (custom) {
+        if (custom.includes('clearfeed518.up.railway.app')) {
+          localStorage.removeItem('pulse518_api_url');
+        } else {
+          return custom.replace(/\/api\/?$/, '');
+        }
+      }
+    }
+    const rawUrl = ((import.meta as any).env?.VITE_API_URL || '').trim().replace(/\/+$/, '');
+    if (rawUrl && !rawUrl.includes('clearfeed518.up.railway.app')) {
+      return rawUrl.replace(/\/api\/?$/, '');
+    }
+    if (typeof window !== 'undefined' && (window.location.port === '1420' || window.location.port === '5173')) {
+      return window.location.origin;
+    }
     const apiUrl = getBaseUrl();
     return apiUrl.replace(/\/api\/?$/, '');
+  }
+
+  public identify(token?: string | null): void {
+    const t =
+      token ||
+      this.currentToken ||
+      (typeof localStorage !== 'undefined' ? localStorage.getItem('pulse518_token') : null);
+    this.currentToken = t;
+    if (this.socket && this.socket.connected && t) {
+      this.socket.emit('auth:identify', { token: t });
+    }
+  }
+
+  public reconnect(token?: string | null): Socket {
+    this.disconnect();
+    return this.connect(token);
   }
 
   public connect(explicitToken?: string | null): Socket {
@@ -186,14 +219,53 @@ class DesktopSocketService {
   // Spaces Live Audio Rooms
   public joinSpace(data: { spaceId: string; user?: any }): void {
     this.emit('spaces:join', data);
+    this.emit('space:join', data);
   }
 
   public leaveSpace(data: { spaceId: string }): void {
     this.emit('spaces:leave', data);
+    this.emit('space:leave', data);
+  }
+
+  public requestSpeak(data: { spaceId: string }): void {
+    this.emit('spaces:request_speak', data);
+  }
+
+  public cancelRequest(data: { spaceId: string }): void {
+    this.emit('spaces:cancel_request', data);
+  }
+
+  public approveSpeak(data: { spaceId: string; targetUserId: string }): void {
+    this.emit('spaces:approve_speak', data);
+  }
+
+  public rejectSpeak(data: { spaceId: string; targetUserId: string }): void {
+    this.emit('spaces:reject_speak', data);
+  }
+
+  public forceMute(data: { spaceId: string; targetUserId: string }): void {
+    this.emit('spaces:force_mute', data);
+  }
+
+  public demoteToListener(data: { spaceId: string; targetUserId: string }): void {
+    this.emit('spaces:demote_to_listener', data);
+  }
+
+  public promoteCoHost(data: { spaceId: string; targetUserId: string }): void {
+    this.emit('spaces:promote_cohost', data);
+  }
+
+  public transferHost(data: { spaceId: string; newHostId: string }): void {
+    this.emit('spaces:transfer_host', data);
+  }
+
+  public kickParticipant(data: { spaceId: string; targetUserId: string }): void {
+    this.emit('spaces:kick_participant', data);
   }
 
   public raiseHand(data: { spaceId: string; raised: boolean }): void {
     this.emit('spaces:request_speak', data);
+    this.emit('space:raise_hand', data);
   }
 
   public setRole(data: { spaceId: string; targetUserId: string; role: string }): void {
@@ -202,18 +274,22 @@ class DesktopSocketService {
 
   public toggleSpaceMute(data: { spaceId: string; isMuted: boolean }): void {
     this.emit('spaces:toggle_mute', data);
+    this.emit('space:toggle_mute', data);
   }
 
   public sendSpeakingState(data: { spaceId: string; isSpeaking: boolean }): void {
     this.emit('spaces:speaking_state', data);
+    this.emit('space:speaking_state', data);
   }
 
   public sendReaction(data: { spaceId: string; emoji: string; username?: string }): void {
     this.emit('spaces:reaction', data);
+    this.emit('space:reaction', data);
   }
 
   public sendSpaceSignal(data: { spaceId: string; targetUserId: string; signal: any }): void {
     this.emit('spaces:signal', data);
+    this.emit('space:signal', data);
   }
 }
 

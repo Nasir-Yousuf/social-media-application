@@ -8,12 +8,15 @@ import {
   CFM_VERSION,
 } from '../mesh/protocol/wireProtocol';
 import {
-  generateIdentityKeypair,
   signPacket,
+  signEnvelope,
   verifyPacketSignature,
   encryptPayload,
   decryptPayload,
+  generateIdentityKeypair,
 } from '../mesh/crypto/meshCrypto';
+import { envelopeToCFM1Bytes, decodeInboundBytesToEnvelope } from '../mesh/protocol/cfm1Codec';
+import { fragmentFrame, BLEFrameReassembler } from '@clearfeed/mesh-core';
 
 function assert(condition: boolean, message: string) {
   if (!condition) {
@@ -149,4 +152,60 @@ console.log('🧪 Starting Clearfeed Mesh Desktop Wire Protocol & Cryptography T
   console.log('✓ Test 6 Passed: Multi-hop relay confidentiality (zero-knowledge) verified.');
 }
 
-console.log('\n🎉 ALL 6 CLEARFEED MESH WIRE PROTOCOL & CRYPTO TESTS PASSED SUCCESSFULLY!\n');
+// Test 7: Desktop <-> Android Binary CFM1Frame Codec & BLE MTU Fragmentation Roundtrip
+{
+  const alice = generateIdentityKeypair();
+  const bob = generateIdentityKeypair();
+
+  const { ciphertextHex, nonceHex } = encryptPayload(
+    alice.secretKeyHex,
+    bob.publicKeyHex,
+    'Bluetooth offline ping from Windows Desktop to Android'
+  );
+
+  const envelope = createEnvelope({
+    type: PacketType.ROUTED_DATA,
+    senderPubkey: alice.publicKeyHex,
+    recipientPubkey: bob.publicKeyHex,
+    hopsRemaining: 5,
+    hopCount: 0,
+    payload: {
+      ciphertext: ciphertextHex,
+      nonce: nonceHex,
+      senderNickname: 'WinDesktop',
+    },
+  });
+  envelope.signature = signEnvelope(envelope, alice.secretKeyHex);
+
+  const binaryFrame = envelopeToCFM1Bytes(envelope, alice.secretKeyHex);
+  assert(binaryFrame.length >= 190, 'Binary CFM1Frame must be at least 190 bytes');
+
+  const fragments = fragmentFrame(binaryFrame, 23);
+  assert(fragments.length > 5, 'Should split into safe 20-byte BLE ATT fragments');
+
+  const reassembler = new BLEFrameReassembler(15000);
+  let reassembled: Uint8Array | null = null;
+  for (const frag of [...fragments].reverse()) {
+    const out = reassembler.ingestFragment(frag.rawBytes);
+    if (out) reassembled = out;
+  }
+  assert(reassembled !== null, 'Out-of-order BLE reassembly failed');
+
+  const decodedEnvelope = decodeInboundBytesToEnvelope(reassembled!);
+  assert(decodedEnvelope !== null, 'Decoded envelope should not be null');
+  assert(decodedEnvelope!.packetId === envelope.packetId, 'Packet ID mismatch');
+
+  const plaintext = decryptPayload(
+    bob.secretKeyHex,
+    alice.publicKeyHex,
+    decodedEnvelope!.payload.ciphertext,
+    decodedEnvelope!.payload.nonce
+  );
+  assert(
+    plaintext === 'Bluetooth offline ping from Windows Desktop to Android',
+    'Decrypted text mismatch after BLE binary roundtrip'
+  );
+  console.log('✓ Test 7 Passed: Binary CFM1Frame + BLE MTU fragmentation + E2EE roundtrip verified.');
+}
+
+console.log('\n🎉 ALL 7 CLEARFEED MESH WIRE PROTOCOL & CRYPTO TESTS PASSED SUCCESSFULLY!\n');

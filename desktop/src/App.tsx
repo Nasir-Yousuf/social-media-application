@@ -8,12 +8,14 @@ import { CallProvider } from './context/CallContext';
 import { MeshProvider } from './mesh/context/MeshContext';
 import DesktopLayout from './components/layout/DesktopLayout';
 import { Toast } from './components/common/Toast';
+import ThemeModal from './components/common/ThemeModal';
 
 import HomeView from './views/HomeView';
 const LearnView = lazy(() => import('./views/LearnView'));
 const TypingArenaView = lazy(() => import('./views/TypingArenaView'));
 const CodePracticeView = lazy(() => import('./views/CodePracticeView'));
 const CodeHubView = lazy(() => import('./views/CodeHubView'));
+const DigestView = lazy(() => import('./views/DigestView'));
 const LeaderboardView = lazy(() => import('./views/LeaderboardView'));
 const MessagesView = lazy(() => import('./views/MessagesView'));
 const MeshView = lazy(() => import('./views/MeshView'));
@@ -28,6 +30,12 @@ const SettingsView = lazy(() => import('./views/SettingsView'));
 const DiagnosticsView = lazy(() => import('./views/DiagnosticsView'));
 const AdminView = lazy(() => import('./views/AdminView'));
 const AuthView = lazy(() => import('./views/AuthView'));
+
+const CallModal = lazy(() => import('./components/calling/CallModal'));
+const GroupCallModal = lazy(() => import('./components/calling/GroupCallModal'));
+const NewCallModal = lazy(() => import('./components/calling/NewCallModal'));
+const SpacesModal = lazy(() => import('./components/spaces/SpacesModal'));
+
 import { User } from './types';
 
 const DesktopContent: React.FC = () => {
@@ -41,6 +49,7 @@ const DesktopContent: React.FC = () => {
     if (path.startsWith('/leaderboard')) return 'leaderboard';
     if (path.startsWith('/learn')) return 'learn';
     if (path.startsWith('/code')) return 'code';
+    if (path.startsWith('/digest')) return 'digest';
     if (path.startsWith('/messages')) return 'messages';
     if (path.startsWith('/mesh')) return 'mesh';
     if (path.startsWith('/notifications')) return 'notifications';
@@ -60,12 +69,17 @@ const DesktopContent: React.FC = () => {
   const currentSection = getSectionFromPath(location.pathname);
 
   const handleNavigate = (section: string) => {
+    if (section.startsWith('profile/')) {
+      navigate(`/${section}`);
+      return;
+    }
     const routeMap: Record<string, string> = {
       home: '/',
       learn: '/learn',
       typing: '/typing',
       'code-practice': '/code-practice',
       code: '/code',
+      digest: '/digest',
       leaderboard: '/leaderboard',
       messages: '/messages',
       mesh: '/mesh',
@@ -85,7 +99,7 @@ const DesktopContent: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="h-screen w-screen flex flex-col items-center justify-center bg-neutral-950 text-neutral-400 space-y-3">
+      <div className="h-screen w-screen flex flex-col items-center justify-center bg-neutral-50 dark:bg-black text-neutral-500 dark:text-neutral-400 space-y-3">
         <div className="w-8 h-8 rounded-full border-2 border-sky-500 border-t-transparent animate-spin" />
         <span className="text-xs font-mono">Initializing Clearfeed Desktop...</span>
       </div>
@@ -114,6 +128,7 @@ const DesktopContent: React.FC = () => {
             <Route path="/code-practice" element={<CodePracticeView />} />
             <Route path="/code-practice/typing" element={<TypingArenaView />} />
             <Route path="/code" element={<CodeHubView />} />
+            <Route path="/digest" element={<DigestView />} />
             <Route path="/leaderboard" element={<LeaderboardView />} />
             <Route
               path="/messages"
@@ -173,6 +188,13 @@ export const App: React.FC = () => {
                 <MeshProvider>
                   <DesktopContent />
                   <Toast />
+                  <ThemeModal />
+                  <Suspense fallback={null}>
+                    <CallModal />
+                    <GroupCallModal />
+                    <SpacesModal />
+                    <NewCallModal />
+                  </Suspense>
                 </MeshProvider>
               </CallProvider>
             </ConfirmProvider>

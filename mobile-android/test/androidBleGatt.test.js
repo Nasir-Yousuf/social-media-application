@@ -80,9 +80,9 @@ test('Native Forensics: BleMeshService.kt defines canonical CFM1 UUIDs & 512 MTU
   assert.ok(fs.existsSync(servicePath), 'BleMeshService.kt must exist');
   const code = fs.readFileSync(servicePath, 'utf8');
 
-  assert.ok(code.includes('0000CFM1-0000-1000-8000-00805F9B34FB'), 'Must declare canonical SERVICE_UUID');
-  assert.ok(code.includes('0000CFM2-0000-1000-8000-00805F9B34FB'), 'Must declare canonical TX_RX_FRAME_CHAR_UUID');
-  assert.ok(code.includes('0000CFM3-0000-1000-8000-00805F9B34FB'), 'Must declare canonical PEER_IDENTITY_CHAR_UUID');
+  assert.ok(code.includes('0000CF01-0000-1000-8000-00805F9B34FB'), 'Must declare canonical SERVICE_UUID');
+  assert.ok(code.includes('0000CF02-0000-1000-8000-00805F9B34FB'), 'Must declare canonical TX_RX_FRAME_CHAR_UUID');
+  assert.ok(code.includes('0000CF03-0000-1000-8000-00805F9B34FB'), 'Must declare canonical PEER_IDENTITY_CHAR_UUID');
   assert.ok(code.includes('00002902-0000-1000-8000-00805f9b34fb'), 'Must declare CCCD descriptor 0x2902');
   assert.ok(code.includes('TARGET_MTU = 512'), 'Must configure target MTU to 512');
   assert.ok(code.includes('requestMtu(TARGET_MTU)'), 'Must explicitly call requestMtu(512)');
@@ -248,9 +248,9 @@ test('UI Forensics: MeshDiagnosticsScreen.jsx exists and displays real GATT tele
   const code = fs.readFileSync(diagScreenPath, 'utf8');
 
   assert.ok(code.includes('CFM1 Hardware Test Harness'), 'Must show CFM1 test harness title');
-  assert.ok(code.includes('0000CFM1'), 'Must display CFM1 Service UUID');
-  assert.ok(code.includes('0000CFM2'), 'Must display CFM2 TX/RX char UUID');
-  assert.ok(code.includes('0000CFM3'), 'Must display CFM3 Identity char UUID');
+  assert.ok(code.includes('0000CF01'), 'Must display CFM1 Service UUID');
+  assert.ok(code.includes('0000CF02'), 'Must display CFM2 TX/RX char UUID');
+  assert.ok(code.includes('0000CF03'), 'Must display CFM3 Identity char UUID');
   assert.ok(code.includes('handleToggleFgs'), 'Must provide Foreground Service toggle');
   assert.ok(code.includes('handleSendTestPing'), 'Must provide Test Ping action');
   assert.ok(code.includes('handleStressTest'), 'Must provide 1200B reassembly stress test');

@@ -248,4 +248,65 @@ mod tests {
         };
         db.save_learn_progress(&progress).expect("Save progress");
     }
+
+    #[test]
+    fn test_ble_fragmentation_and_out_of_order_reassembly() {
+        use crate::mesh::ble::{
+            build_compact_beacon, fragment_payload_for_mtu, BleFragmentReassembler,
+        };
+
+        let payload = vec![0xABu8; 320];
+        let chunks = fragment_payload_for_mtu(&payload, 23).expect("Fragment with min BLE MTU 23");
+        assert!(chunks.len() > 10, "Should split 320 bytes into >10 safe 20B ATT chunks");
+
+        let mut reassembler = BleFragmentReassembler::new();
+        // Feed chunks in reverse order to verify out-of-order reassembly
+        let mut assembled: Option<Vec<u8>> = None;
+        for chunk in chunks.iter().rev() {
+            if let Some(done) = reassembler.ingest("AA:BB:CC:DD:EE:FF", chunk).expect("Ingest chunk") {
+                assembled = Some(done);
+            }
+        }
+        assert_eq!(assembled.expect("Reassembled frame"), payload);
+
+        // Verify compact beacon layout (1B version + 8B pubkey + 4B syncHash = 13B)
+        let beacon = build_compact_beacon(&[0x12; 8], &[0x00, 0x00, 0x00, 0x01]);
+        assert_eq!(beacon.len(), 13);
+        assert_eq!(beacon[0], 0x01);
+        assert_eq!(&beacon[1..9], &[0x12; 8]);
+    }
+
+    #[test]
+    fn test_router_ble_and_lan_peer_dedup_priority() {
+        use crate::mesh::ble::BlePeerRecord;
+        use crate::mesh::lan::LanPeerRecord;
+
+        let (my_pub, my_sec) = generate_identity_keypair();
+        let mut router = MeshRouter::new(my_pub, my_sec.to_bytes(), "WinPC".to_string());
+
+        router.upsert_ble_peer(BlePeerRecord {
+            peer_id: "0102030405060708".to_string(),
+            address: "11:22:33:44:55:66".to_string(),
+            bt_address_u64: 12345,
+            nickname: "PixelPhone".to_string(),
+            rssi: -58,
+            mtu: 185,
+            truncated_pubkey: "0102030405060708".to_string(),
+            last_seen_ms: 1000,
+        });
+        assert_eq!(router.peers.len(), 1);
+        assert_eq!(router.peers.get("0102030405060708").unwrap().transport, "BLE");
+
+        // Same peer also discovered on LAN -> deduplicated and upgraded to LAN
+        router.upsert_lan_peer(LanPeerRecord {
+            peer_id: "0102030405060708".to_string(),
+            ip: "192.168.1.42".to_string(),
+            port: 49152,
+            pubkey_prefix: "0102030405060708".to_string(),
+            nickname: "PixelPhone".to_string(),
+            last_seen_ms: 2000,
+        });
+        assert_eq!(router.peers.len(), 1);
+        assert_eq!(router.peers.get("0102030405060708").unwrap().transport, "LAN");
+    }
 }

@@ -21,9 +21,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Clearfeed Android Native BLE Mesh Transport Service (CFM1 Specification)
  * 
  * Implements real physical Bluetooth Low Energy transport:
- * - Service UUID: 0000CFM1-0000-1000-8000-00805F9B34FB
- * - TX_RX_FRAME_CHAR: 0000CFM2-0000-1000-8000-00805F9B34FB (Write, WriteNoResp, Notify, CCCD 0x2902)
- * - PEER_IDENTITY_CHAR: 0000CFM3-0000-1000-8000-00805F9B34FB (Read compact beacon)
+ * - Service UUID: 0000CF01-0000-1000-8000-00805F9B34FB
+ * - TX_RX_FRAME_CHAR: 0000CF02-0000-1000-8000-00805F9B34FB (Write, WriteNoResp, Notify, CCCD 0x2902)
+ * - PEER_IDENTITY_CHAR: 0000CF03-0000-1000-8000-00805F9B34FB (Read compact beacon)
  * - Dual-Role: Simultaneously operates BLE Peripheral (GATT Server + Advertiser) + BLE Central (Scanner + Client)
  * - Hardware ScanFilter offload for background screen-off scanning
  * - Explicit MTU negotiation (requestMtu(512)) and serialized chunk write queue
@@ -33,10 +33,10 @@ class BleMeshService(private val context: Context) {
     companion object {
         private const val TAG = "CFM1_BleMesh"
 
-        // Canonical CFM1 128-bit UUIDs
-        val SERVICE_UUID: UUID = UUID.fromString("0000CFM1-0000-1000-8000-00805F9B34FB")
-        val TX_RX_FRAME_CHAR_UUID: UUID = UUID.fromString("0000CFM2-0000-1000-8000-00805F9B34FB")
-        val PEER_IDENTITY_CHAR_UUID: UUID = UUID.fromString("0000CFM3-0000-1000-8000-00805F9B34FB")
+        // Canonical CFM1 128-bit UUIDs (valid hexadecimal)
+        val SERVICE_UUID: UUID = UUID.fromString("0000CF01-0000-1000-8000-00805F9B34FB")
+        val TX_RX_FRAME_CHAR_UUID: UUID = UUID.fromString("0000CF02-0000-1000-8000-00805F9B34FB")
+        val PEER_IDENTITY_CHAR_UUID: UUID = UUID.fromString("0000CF03-0000-1000-8000-00805F9B34FB")
         val CCCD_DESCRIPTOR_UUID: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
         const val DEFAULT_ATT_MTU = 23

@@ -1,13 +1,28 @@
 const express = require('express');
 const router = express.Router();
 const typingController = require('../controllers/typingController');
+const raceController = require('../controllers/raceController');
 const { requireAuth, requireAdmin, optionalAuth } = require('../middleware/auth');
+const { contentCreationLimiter } = require('../middleware/rateLimiter');
 
 // Submit typing score (registered or guest)
 router.post(['/submit', '/results'], optionalAuth, typingController.submitResult);
 router.get('/leaderboard', optionalAuth, typingController.getLeaderboard);
 router.get('/contest', optionalAuth, typingController.getWeeklyContest);
 router.get('/profile/:username', optionalAuth, typingController.getProfile);
+
+// 3D Multiplayer Racing & Garage Endpoints (registered BEFORE wildcard '/:id' routes)
+router.get('/racing/profile', requireAuth, raceController.getMyRacingProfile);
+router.put('/racing/garage', requireAuth, raceController.updateGarage);
+router.post('/racing/garage/unlock', requireAuth, raceController.unlockGarageItem);
+router.get('/racing/history', requireAuth, raceController.getRacingHistory);
+router.get('/racing/leaderboard', optionalAuth, raceController.getRacingLeaderboard);
+
+router.get('/rooms', optionalAuth, raceController.listPublicRooms);
+router.post('/rooms', requireAuth, contentCreationLimiter, raceController.createRoomHttp);
+router.get('/rooms/:code', optionalAuth, raceController.getRoomPreviewHttp);
+router.post('/rooms/:code/invite', requireAuth, contentCreationLimiter, raceController.inviteFriendToRoom);
+router.get('/users/online', requireAuth, raceController.getOnlineDirectoryUsers);
 
 // Admin Leaderboard Moderation
 router.delete('/leaderboard/:id', requireAuth, requireAdmin, typingController.removeLeaderboardEntry);

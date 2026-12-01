@@ -318,6 +318,7 @@ export const CallModal = () => {
             <button
               type="button"
               onClick={rejectCall}
+              aria-label="Decline incoming call"
               className="flex flex-col items-center gap-2 group cursor-pointer"
             >
               <div className="w-14 h-14 rounded-full bg-rose-600 hover:bg-rose-500 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-rose-600/30 transition-all">
@@ -331,6 +332,7 @@ export const CallModal = () => {
             <button
               type="button"
               onClick={acceptCall}
+              aria-label="Accept incoming call"
               className="flex flex-col items-center gap-2 group cursor-pointer"
             >
               <div className="w-14 h-14 rounded-full bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-emerald-600/30 transition-all animate-bounce">
@@ -346,6 +348,7 @@ export const CallModal = () => {
             <button
               type="button"
               onClick={endCall}
+              aria-label="End active call"
               className="flex flex-col items-center gap-2 group cursor-pointer"
             >
               <div className="w-14 h-14 rounded-full bg-rose-600 hover:bg-rose-500 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-rose-600/30 transition-all">
@@ -362,6 +365,7 @@ export const CallModal = () => {
             <button
               type="button"
               onClick={toggleMute}
+              aria-label={isMuted ? "Unmute microphone" : "Mute microphone"}
               className="flex flex-col items-center gap-2 group cursor-pointer"
             >
               <div
@@ -382,6 +386,7 @@ export const CallModal = () => {
             <button
               type="button"
               onClick={endCall}
+              aria-label="End active call"
               className="flex flex-col items-center gap-2 group cursor-pointer"
             >
               <div className="w-14 h-14 rounded-full bg-rose-600 hover:bg-rose-500 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-rose-600/30 transition-all">

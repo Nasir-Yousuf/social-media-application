@@ -32,6 +32,9 @@ export const NotificationsPage = () => {
 
   const getNotificationTargetUrl = (n) => {
     if (!n) return null;
+    if (n.type === 'race_room_invite' && n.raceRoomCode) {
+      return `/typing?room=${encodeURIComponent(n.raceRoomCode)}`;
+    }
     if (n.type === 'typing_challenge') {
       const tc = n.typingChallenge;
       const carId = tc?.carId || 'street_phantom';
@@ -155,6 +158,12 @@ export const NotificationsPage = () => {
         return (
           <div className="p-2 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-500 ring-1 ring-emerald-200 dark:ring-emerald-900/50">
             <CheckCheck className="w-4 h-4" />
+          </div>
+        );
+      case 'race_room_invite':
+        return (
+          <div className="p-2 rounded-full bg-cyan-500/15 text-cyan-400 ring-1 ring-cyan-500/40 animate-pulse">
+            <Flame className="w-4 h-4 text-cyan-400" />
           </div>
         );
       case 'typing_challenge':
@@ -363,6 +372,7 @@ export const NotificationsPage = () => {
                     {n.type === 'new_question' && 'asked a new question on Learn & Practice! ❓'}
                     {n.type === 'typing_challenge' && 'challenged you to a Highway Supercar Race in Typing Arena! 🏎️⚡'}
                     {n.type === 'typing_challenge_result' && 'completed your Highway Supercar Race Duel! 🏆'}
+                    {n.type === 'race_room_invite' && `invited you to join 3D Race Room ${n.raceRoomCode || ''}! 🏎️`}
                     {n.type === 'new_post' && 'published a new post.'}
                   </p>
 
@@ -426,6 +436,18 @@ export const NotificationsPage = () => {
                       >
                         <MessageSquare className="w-3.5 h-3.5" />
                         <span>Reply to message</span>
+                      </NavLink>
+                    </div>
+                  )}
+
+                  {n.type === 'race_room_invite' && n.raceRoomCode && (
+                    <div className="mt-2.5 flex items-center gap-2">
+                      <NavLink
+                        to={`/typing?room=${encodeURIComponent(n.raceRoomCode)}`}
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-400 hover:from-cyan-400 hover:to-teal-300 text-slate-950 font-black text-xs shadow-md shadow-cyan-500/20 transition-all hover:scale-105 active:scale-95"
+                      >
+                        <Flame className="w-3.5 h-3.5 fill-slate-950 text-slate-950" />
+                        <span>Join Race Room {n.raceRoomCode} &rarr;</span>
                       </NavLink>
                     </div>
                   )}

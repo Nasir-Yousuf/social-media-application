@@ -51,16 +51,17 @@ export const NewCallModal = () => {
 
   useEffect(() => {
     if (!isNewCallModalOpen) return;
+    setSearch("");
 
     const fetchDirectory = async () => {
-      setLoadingMembers(true);
+      if (members.length === 0) setLoadingMembers(true);
       try {
         const res = await api.get("/users/directory");
-        const list = res.data.members || [];
+        const list = res.data.members || res.data.users || [];
         // Filter out current user
         setMembers(list.filter((m) => m._id !== currentUser?._id));
       } catch {
-        setMembers([]);
+        // Keep existing cached members on transient errors
       } finally {
         setLoadingMembers(false);
       }

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
-import { Lock, User as UserIcon, Mail, Key, Shield, Radio, ArrowRight, Compass } from 'lucide-react';
+import { Lock, Radio, ArrowRight, Compass } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import ForgotPasswordModal from '../components/auth/ForgotPasswordModal';
 
 interface AuthViewProps {
   onContinueOffline: () => void;
@@ -25,8 +26,8 @@ export const AuthView: React.FC<AuthViewProps> = ({ onContinueOffline }) => {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [guestLoading, setGuestLoading] = useState<boolean>(false);
+  const [isForgotOpen, setIsForgotOpen] = useState<boolean>(false);
 
-  // If already authenticated, redirect straight to the feed
   if (isAuthenticated) {
     return <Navigate to="/" replace />;
   }
@@ -80,23 +81,23 @@ export const AuthView: React.FC<AuthViewProps> = ({ onContinueOffline }) => {
   };
 
   return (
-    <div className="h-full w-full flex items-center justify-center p-6 bg-neutral-950">
-      <div className="w-full max-w-md bg-neutral-900/80 border border-neutral-800 rounded-3xl p-8 shadow-2xl space-y-6">
+    <div className="min-h-full w-full flex items-center justify-center p-6 bg-neutral-50 dark:bg-black transition-colors">
+      <div className="w-full max-w-md bg-white dark:bg-[#121519] border border-neutral-200 dark:border-neutral-800 rounded-3xl p-8 shadow-2xl space-y-6">
         {/* Header */}
         <div className="text-center space-y-1.5">
-          <div className="w-12 h-12 rounded-2xl bg-sky-500/10 text-sky-400 flex items-center justify-center mx-auto mb-3">
+          <div className="w-12 h-12 rounded-2xl bg-sky-500/10 text-sky-500 flex items-center justify-center mx-auto mb-3">
             <Lock className="w-6 h-6" />
           </div>
-          <h1 className="text-xl font-extrabold text-neutral-100">
+          <h1 className="text-xl font-extrabold text-neutral-900 dark:text-neutral-100">
             {mode === 'login' ? 'Sign in to Clearfeed' : 'Join Course Cohort'}
           </h1>
-          <p className="text-xs text-neutral-400">
-            Private academic social network and real-time messaging
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
+            Chronological social network, academy, and real-time messaging
           </p>
         </div>
 
         {error && (
-          <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-rose-400 text-xs text-center">
+          <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-rose-600 dark:text-rose-400 text-xs text-center">
             {error}
           </div>
         )}
@@ -106,45 +107,65 @@ export const AuthView: React.FC<AuthViewProps> = ({ onContinueOffline }) => {
           {mode === 'register' && (
             <>
               <div>
-                <label className="text-[11px] font-semibold text-neutral-300">Full Name</label>
+                <label className="text-[11px] font-semibold text-neutral-700 dark:text-neutral-300">
+                  Full Name
+                </label>
                 <input
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Alex Rivera"
-                  className="w-full mt-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2 text-xs text-neutral-200 focus:outline-none focus:border-sky-500"
+                  className="w-full mt-1 bg-neutral-100 dark:bg-[#16181c] border border-neutral-200 dark:border-neutral-800 rounded-xl px-3.5 py-2 text-xs text-neutral-900 dark:text-neutral-200 focus:outline-none focus:border-sky-500"
                 />
               </div>
 
-              <div>
-                <label className="text-[11px] font-semibold text-neutral-300">Course Passcode</label>
-                <input
-                  type="text"
-                  required
-                  value={coursePasscode}
-                  onChange={(e) => setCoursePasscode(e.target.value)}
-                  placeholder="CS518-2026"
-                  className="w-full mt-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2 font-mono text-xs text-neutral-200 focus:outline-none focus:border-sky-500"
-                />
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="text-[11px] font-semibold text-neutral-700 dark:text-neutral-300">
+                    Course Passcode
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={coursePasscode}
+                    onChange={(e) => setCoursePasscode(e.target.value)}
+                    placeholder="CS518-2026"
+                    className="w-full mt-1 bg-neutral-100 dark:bg-[#16181c] border border-neutral-200 dark:border-neutral-800 rounded-xl px-3.5 py-2 font-mono text-xs text-neutral-900 dark:text-neutral-200 focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-neutral-700 dark:text-neutral-300">
+                    Student ID <span className="text-neutral-400">(optional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={studentId}
+                    onChange={(e) => setStudentId(e.target.value)}
+                    placeholder="Optional"
+                    className="w-full mt-1 bg-neutral-100 dark:bg-[#16181c] border border-neutral-200 dark:border-neutral-800 rounded-xl px-3.5 py-2 text-xs text-neutral-900 dark:text-neutral-200 focus:outline-none focus:border-sky-500"
+                  />
+                </div>
               </div>
 
               <div>
-                <label className="text-[11px] font-semibold text-neutral-300">Email</label>
+                <label className="text-[11px] font-semibold text-neutral-700 dark:text-neutral-300">
+                  Email
+                </label>
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="student@university.edu"
-                  className="w-full mt-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2 text-xs text-neutral-200 focus:outline-none focus:border-sky-500"
+                  className="w-full mt-1 bg-neutral-100 dark:bg-[#16181c] border border-neutral-200 dark:border-neutral-800 rounded-xl px-3.5 py-2 text-xs text-neutral-900 dark:text-neutral-200 focus:outline-none focus:border-sky-500"
                 />
               </div>
             </>
           )}
 
           <div>
-            <label className="text-[11px] font-semibold text-neutral-300">
+            <label className="text-[11px] font-semibold text-neutral-700 dark:text-neutral-300">
               {mode === 'login' ? 'Username or Email' : 'Username'}
             </label>
             <input
@@ -157,19 +178,32 @@ export const AuthView: React.FC<AuthViewProps> = ({ onContinueOffline }) => {
                   : setUsername(e.target.value)
               }
               placeholder={mode === 'login' ? 'username or student@university.edu' : 'alex_r'}
-              className="w-full mt-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2 text-xs text-neutral-200 focus:outline-none focus:border-sky-500"
+              className="w-full mt-1 bg-neutral-100 dark:bg-[#16181c] border border-neutral-200 dark:border-neutral-800 rounded-xl px-3.5 py-2 text-xs text-neutral-900 dark:text-neutral-200 focus:outline-none focus:border-sky-500"
             />
           </div>
 
           <div>
-            <label className="text-[11px] font-semibold text-neutral-300">Password</label>
+            <div className="flex items-center justify-between">
+              <label className="text-[11px] font-semibold text-neutral-700 dark:text-neutral-300">
+                Password
+              </label>
+              {mode === 'login' && (
+                <button
+                  type="button"
+                  onClick={() => setIsForgotOpen(true)}
+                  className="text-[11px] font-semibold text-sky-500 hover:underline cursor-pointer"
+                >
+                  Forgot password?
+                </button>
+              )}
+            </div>
             <input
               type="password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full mt-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-2 text-xs text-neutral-200 focus:outline-none focus:border-sky-500"
+              className="w-full mt-1 bg-neutral-100 dark:bg-[#16181c] border border-neutral-200 dark:border-neutral-800 rounded-xl px-3.5 py-2 text-xs text-neutral-900 dark:text-neutral-200 focus:outline-none focus:border-sky-500"
             />
           </div>
 
@@ -189,25 +223,25 @@ export const AuthView: React.FC<AuthViewProps> = ({ onContinueOffline }) => {
         {/* Guest Mode Option */}
         <div className="space-y-3 pt-1">
           <div className="relative flex items-center justify-center">
-            <div className="border-t border-neutral-800 w-full" />
-            <span className="bg-neutral-900 px-3 text-[10px] uppercase tracking-wider font-semibold text-neutral-500 shrink-0">
+            <div className="border-t border-neutral-200 dark:border-neutral-800 w-full" />
+            <span className="bg-white dark:bg-[#121519] px-3 text-[10px] uppercase tracking-wider font-semibold text-neutral-500 shrink-0">
               or
             </span>
-            <div className="border-t border-neutral-800 w-full" />
+            <div className="border-t border-neutral-200 dark:border-neutral-800 w-full" />
           </div>
 
           <button
             type="button"
             onClick={handleGuestLogin}
             disabled={guestLoading || submitting}
-            className="w-full py-2.5 px-4 rounded-xl bg-neutral-800/80 hover:bg-neutral-800 text-neutral-200 text-xs font-bold flex items-center justify-center gap-2 border border-neutral-700/60 transition cursor-pointer active:scale-[0.98] disabled:opacity-50"
+            className="w-full py-2.5 px-4 rounded-xl bg-neutral-100 dark:bg-neutral-800/80 hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-xs font-bold flex items-center justify-center gap-2 border border-neutral-200 dark:border-neutral-700/60 transition cursor-pointer active:scale-[0.98] disabled:opacity-50"
           >
-            <Compass className="w-4 h-4 text-sky-400" />
+            <Compass className="w-4 h-4 text-sky-500" />
             <span>{guestLoading ? 'Entering as Guest...' : 'Continue as Guest'}</span>
           </button>
         </div>
 
-        <div className="flex items-center justify-between text-xs text-neutral-400 pt-2 border-t border-neutral-800/80">
+        <div className="flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400 pt-2 border-t border-neutral-200 dark:border-neutral-800/80">
           <span>
             {mode === 'login' ? "Don't have an account?" : 'Already registered?'}
           </span>
@@ -216,29 +250,31 @@ export const AuthView: React.FC<AuthViewProps> = ({ onContinueOffline }) => {
               setMode(mode === 'login' ? 'register' : 'login');
               setError(null);
             }}
-            className="text-sky-400 hover:underline font-semibold cursor-pointer"
+            className="text-sky-500 hover:underline font-semibold cursor-pointer"
           >
             {mode === 'login' ? 'Register with passkey' : 'Sign in'}
           </button>
         </div>
 
         {/* Clearfeed Mesh Offline Bypass */}
-        <div className="p-3 bg-emerald-950/20 border border-emerald-500/20 rounded-2xl flex items-center justify-between">
+        <div className="p-3 bg-emerald-500/10 border border-emerald-500/25 rounded-2xl flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <Radio className="w-4 h-4 text-emerald-400 shrink-0" />
+            <Radio className="w-4 h-4 text-emerald-500 shrink-0" />
             <div>
-              <p className="text-xs font-bold text-emerald-300">Clearfeed Mesh</p>
-              <p className="text-[10px] text-emerald-400/80">Connect nearby. Communicate offline.</p>
+              <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">Clearfeed Mesh</p>
+              <p className="text-[10px] text-emerald-600/80 dark:text-emerald-400/80">Connect nearby. Communicate offline.</p>
             </div>
           </div>
           <button
             onClick={onContinueOffline}
-            className="flex items-center gap-1 px-3 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-xs font-semibold rounded-xl transition cursor-pointer"
+            className="flex items-center gap-1 px-3 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-semibold rounded-xl transition cursor-pointer"
           >
             Open Mesh <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
+
+      <ForgotPasswordModal isOpen={isForgotOpen} onClose={() => setIsForgotOpen(false)} />
     </div>
   );
 };

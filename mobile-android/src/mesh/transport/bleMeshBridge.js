@@ -62,10 +62,13 @@ import {
   hexToBytes,
   serializeCFM1Frame,
   deserializeCFM1Frame,
+  signFrame,
   verifyFrameSignature,
+  computeSha256,
   fragmentFrame,
   BLEFrameReassembler,
 } from '@clearfeed/mesh-core';
+import meshIdentityService from '../identity/meshIdentityService.js';
 
 export {
   CFM1_SERVICE_UUID,
@@ -87,6 +90,7 @@ class BleMeshBridge {
 
     // Listeners
     this.frameListeners = new Set();
+    this.packetListeners = new Set();
     this.peerListeners = new Set();
     this.diagnosticListeners = new Set();
     this.writeCompleteListeners = new Set();
@@ -604,6 +608,11 @@ class BleMeshBridge {
     return () => this.frameListeners.delete(cb);
   }
 
+  onPacket(cb) {
+    this.packetListeners.add(cb);
+    return () => this.packetListeners.delete(cb);
+  }
+
   onPeersUpdated(cb) {
     this.peerListeners.add(cb);
     return () => this.peerListeners.delete(cb);
@@ -730,13 +739,62 @@ class BleMeshBridge {
 
   async broadcastEnvelope(envelope) {
     try {
-      if (envelope) {
-        if (this.isNativeAvailable && this.nativeModule.broadcastLanBeacon) {
-          await this.nativeModule.broadcastLanBeacon();
-        }
+      if (!envelope) return false;
+
+      // Convert MeshEnvelope into canonical binary CFM1Frame and send over LAN / Wi-Fi Direct / BLE GATT
+      const identity = await meshIdentityService.getOrCreateIdentity();
+      if (identity && identity.secretKeyHex && identity.publicKeyHex) {
+        const typeMap = {
+          0x01: CFM1PacketType.BEACON_HELLO,
+          0x02: CFM1PacketType.HANDSHAKE,
+          0x03: CFM1PacketType.HANDSHAKE,
+          0x04: CFM1PacketType.BROADCAST_SIGNED,
+          0x05: CFM1PacketType.DELIVERY_ACK,
+          0x06: CFM1PacketType.SYNC_SUMMARY,
+        };
+
+        const utf8 = new TextEncoder().encode(JSON.stringify(envelope));
+        const idUtf8 = new TextEncoder().encode(envelope.packetId || `${Date.now()}`);
+        const packetId = computeSha256(idUtf8).slice(0, 16);
+
+        const isBroadcast = !envelope.recipientPubkey || /^f+$/i.test(envelope.recipientPubkey);
+        const recipientPubkey =
+          !isBroadcast && /^[0-9a-f]{64}$/i.test(envelope.recipientPubkey)
+            ? hexToBytes(envelope.recipientPubkey)
+            : new Uint8Array(32);
+
+        const senderPubkey = /^[0-9a-f]{64}$/i.test(envelope.senderPubkey || '')
+          ? hexToBytes(envelope.senderPubkey)
+          : hexToBytes(identity.publicKeyHex);
+
+        const frame = {
+          magic: CFM1_MAGIC,
+          version: CFM1_VERSION,
+          packetType: typeMap[envelope.type] || CFM1PacketType.BROADCAST_SIGNED,
+          ttl: Math.max(1, Math.min(7, envelope.hopsRemaining || 5)),
+          hopCount: Math.max(0, Math.min(7, envelope.hopCount || 0)),
+          packetId,
+          senderPubkey,
+          recipientPubkey,
+          timestampMs: BigInt(envelope.timestamp || Date.now()),
+          nonce: new Uint8Array(12),
+          payloadLen: utf8.length,
+          ciphertext: utf8,
+          tag: new Uint8Array(16),
+          signature: new Uint8Array(64),
+        };
+        frame.signature = signFrame(hexToBytes(identity.secretKeyHex), frame);
+
+        const targetId = !isBroadcast ? envelope.recipientPubkey.substring(0, 16) : null;
+        await this.sendCFM1Frame(frame, targetId);
+      }
+
+      if (this.isNativeAvailable && this.nativeModule.broadcastLanBeacon) {
+        await this.nativeModule.broadcastLanBeacon();
       }
       return true;
-    } catch {
+    } catch (err) {
+      console.warn('[BleMeshBridge] broadcastEnvelope notice:', err?.message);
       return false;
     }
   }
@@ -854,12 +912,38 @@ class BleMeshBridge {
   }
 
   dispatchFrame(frame) {
-    for (const listener of this.frameListeners) {
-      try {
-        listener(frame);
-      } catch (err) {
-        console.error('[BleMeshBridge] Frame listener error:', err);
+    // 1. Emit raw CFM1Frame if caller uses onFrame
+    if (frame && frame.ciphertext) {
+      for (const listener of this.frameListeners) {
+        try {
+          listener(frame);
+        } catch (err) {
+          console.error('[BleMeshBridge] Frame listener error:', err);
+        }
       }
+
+      // 2. Decode into MeshEnvelope for meshRouter via onPacket
+      try {
+        const text = new TextDecoder().decode(frame.ciphertext).trim();
+        if (text.startsWith('{') && text.endsWith('}')) {
+          const envelope = JSON.parse(text);
+          if (envelope && envelope.magic === 'CFM1') {
+            for (const pListener of this.packetListeners) {
+              try {
+                pListener(envelope);
+              } catch {}
+            }
+          }
+        }
+      } catch {}
+      return;
+    }
+
+    // Legacy JSON envelope path
+    for (const pListener of this.packetListeners) {
+      try {
+        pListener(frame);
+      } catch {}
     }
   }
 

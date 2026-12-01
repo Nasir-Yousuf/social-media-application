@@ -20,10 +20,10 @@ export const THEMES = [
   },
   {
     id: 'race',
-    label: '2.5D Race',
+    label: '3D Race',
     icon: Gauge,
     badge: 'LIVE',
-    desc: 'Real-time Supercar Typing Race (Image 1)',
+    desc: 'Real-time 3D Multiplayer Typing Race',
   },
   {
     id: 'leaderboard',

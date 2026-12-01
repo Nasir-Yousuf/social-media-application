@@ -467,12 +467,87 @@ export class SpeakerMeshAudioAdapter extends SpacesMediaAdapter {
   }
 }
 
+/**
+ * SFU LiveKit Transport Adapter (When LIVEKIT_URL is configured)
+ */
+export class SFUAdapter extends SpacesMediaAdapter {
+  constructor() {
+    super();
+    this.mode = 'sfu';
+    this.room = null;
+  }
+
+  async connect(config, localStream, callbacks = {}) {
+    this.spaceId = config.spaceId;
+    this.userId = config.userId;
+    this.role = config.role || 'LISTENER';
+    this.callbacks = callbacks;
+    this.localStream = localStream;
+
+    if (typeof window !== 'undefined' && window.LivekitClient) {
+      try {
+        const { Room, RoomEvent } = window.LivekitClient;
+        this.room = new Room({
+          adaptiveStream: true,
+          dynacast: true,
+        });
+
+        this.room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
+          if (track.kind === 'audio' && typeof callbacks.onTrack === 'function') {
+            callbacks.onTrack(participant.identity, track.mediaStream, track.mediaStreamTrack);
+          }
+        });
+
+        await this.room.connect(config.url, config.token);
+
+        if (config.canPublish && this.localStream) {
+          const audioTrack = this.localStream.getAudioTracks()[0];
+          if (audioTrack) {
+            audioTrack.enabled = false;
+            await this.room.localParticipant.publishTrack(audioTrack);
+          }
+        }
+        return;
+      } catch (err) {
+        console.warn('⚠️ SFU LiveKit connection fallback to Speaker Mesh:', err);
+      }
+    }
+
+    const fallbackMesh = new SpeakerMeshAudioAdapter();
+    await fallbackMesh.connect(config, localStream, callbacks);
+    return fallbackMesh;
+  }
+
+  async setMicrophoneMuted(muted) {
+    if (this.room?.localParticipant) {
+      await this.room.localParticipant.setMicrophoneEnabled(!muted);
+    }
+  }
+
+  async updateRole(newRole, _newToken) {
+    this.role = newRole;
+  }
+
+  disconnect() {
+    if (this.room) {
+      try {
+        this.room.disconnect();
+      } catch {}
+      this.room = null;
+    }
+  }
+}
+
 export const createSpacesMediaAdapter = (transportToken) => {
+  if (transportToken && transportToken.mode === 'sfu' && typeof window !== 'undefined' && window.LivekitClient) {
+    return new SFUAdapter();
+  }
   return new SpeakerMeshAudioAdapter();
 };
 
 export default {
   SpacesMediaAdapter,
   SpeakerMeshAudioAdapter,
+  SFUAdapter,
   createSpacesMediaAdapter,
 };

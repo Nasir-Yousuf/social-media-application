@@ -255,27 +255,27 @@ export const AdminView: React.FC = () => {
   return (
     <div className="h-full flex flex-col p-6 space-y-6 overflow-y-auto font-sans">
       {/* Header */}
-      <div className="flex items-center justify-between pb-4 border-b border-neutral-800/80">
+      <div className="flex items-center justify-between pb-4 border-b border-neutral-200 dark:border-neutral-800/80">
         <div className="flex items-center gap-3">
           <div className="p-2.5 rounded-2xl bg-amber-500/10 text-amber-500 border border-amber-500/20">
             <ShieldAlert className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-xl font-black tracking-tight text-neutral-100">Administration</h1>
-            <p className="text-xs text-neutral-400 font-sans mt-0.5">
+            <h1 className="text-xl font-black tracking-tight text-neutral-900 dark:text-neutral-100">Administration</h1>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 font-sans mt-0.5">
               Platform governance, member management, and security oversight for @{user?.username}.
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 font-mono font-semibold flex items-center gap-1.5">
+          <span className="text-xs px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 font-mono font-semibold flex items-center gap-1.5">
             <FacultyBadge className="w-3.5 h-3.5" />
             Administrator
           </span>
           <button
             onClick={fetchAdminData}
             disabled={loading}
-            className="p-1.5 rounded-xl bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-400 hover:text-white transition cursor-pointer"
+            className="p-1.5 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-700 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer"
             title="Refresh Admin Data"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-sky-400' : ''}`} />
@@ -284,7 +284,7 @@ export const AdminView: React.FC = () => {
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-neutral-800 pb-2 select-none overflow-x-auto no-scrollbar">
+      <div className="flex items-center gap-2 border-b border-neutral-200 dark:border-neutral-800 pb-2 select-none overflow-x-auto no-scrollbar">
         {[
           { id: 'overview', label: 'Overview' },
           { id: 'users', label: `Users (${usersList.length})` },
@@ -299,7 +299,7 @@ export const AdminView: React.FC = () => {
               className={`px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer shrink-0 active:scale-95 ${
                 isActive
                   ? 'bg-sky-500 text-white shadow-xs ring-1 ring-sky-400/30'
-                  : 'bg-neutral-900/60 border border-neutral-800 text-neutral-300 hover:border-neutral-700 hover:text-white'
+                  : 'bg-neutral-100 dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300 hover:border-neutral-300 dark:hover:border-neutral-700 hover:text-neutral-900 dark:hover:text-white'
               }`}
             >
               {tab.label}
@@ -319,34 +319,34 @@ export const AdminView: React.FC = () => {
             {activeTab === 'overview' && (
               <div className="space-y-6">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                  <div className="p-4 sm:p-5 rounded-2xl bg-neutral-900/50 border border-neutral-800/80 shadow-sm">
-                    <Users className="w-5 h-5 text-sky-400 mb-2" />
-                    <p className="text-xs text-neutral-400">Total Users</p>
-                    <p className="text-2xl font-black text-white mt-0.5">{stats?.totalUsers || 0}</p>
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-neutral-900/50 border border-neutral-200 dark:border-neutral-800/80 shadow-sm">
+                    <Users className="w-5 h-5 text-sky-500 dark:text-sky-400 mb-2" />
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">Total Users</p>
+                    <p className="text-2xl font-black text-neutral-900 dark:text-white mt-0.5">{stats?.totalUsers || 0}</p>
                   </div>
 
-                  <div className="p-4 sm:p-5 rounded-2xl bg-neutral-900/50 border border-neutral-800/80 shadow-sm">
-                    <FileText className="w-5 h-5 text-sky-400 mb-2" />
-                    <p className="text-xs text-neutral-400">Total Posts</p>
-                    <p className="text-2xl font-black text-white mt-0.5">{stats?.totalPosts || 0}</p>
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-neutral-900/50 border border-neutral-200 dark:border-neutral-800/80 shadow-sm">
+                    <FileText className="w-5 h-5 text-sky-500 dark:text-sky-400 mb-2" />
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">Total Posts</p>
+                    <p className="text-2xl font-black text-neutral-900 dark:text-white mt-0.5">{stats?.totalPosts || 0}</p>
                   </div>
 
-                  <div className="p-4 sm:p-5 rounded-2xl bg-neutral-900/50 border border-neutral-800/80 shadow-sm">
-                    <MessageCircle className="w-5 h-5 text-sky-400 mb-2" />
-                    <p className="text-xs text-neutral-400">Comments</p>
-                    <p className="text-2xl font-black text-white mt-0.5">{stats?.totalComments || 0}</p>
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-neutral-900/50 border border-neutral-200 dark:border-neutral-800/80 shadow-sm">
+                    <MessageCircle className="w-5 h-5 text-sky-500 dark:text-sky-400 mb-2" />
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">Comments</p>
+                    <p className="text-2xl font-black text-neutral-900 dark:text-white mt-0.5">{stats?.totalComments || 0}</p>
                   </div>
 
-                  <div className="p-4 sm:p-5 rounded-2xl bg-neutral-900/50 border border-neutral-800/80 shadow-sm">
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-neutral-900/50 border border-neutral-200 dark:border-neutral-800/80 shadow-sm">
                     <Heart className="w-5 h-5 text-rose-500 mb-2" />
-                    <p className="text-xs text-neutral-400">Likes</p>
-                    <p className="text-2xl font-black text-white mt-0.5">{stats?.totalLikes || 0}</p>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">Likes</p>
+                    <p className="text-2xl font-black text-neutral-900 dark:text-white mt-0.5">{stats?.totalLikes || 0}</p>
                   </div>
                 </div>
 
-                <div className="p-5 sm:p-6 rounded-3xl bg-neutral-900/50 border border-neutral-800/80 text-xs text-neutral-400 shadow-sm">
-                  <h3 className="font-bold text-sm text-neutral-100 mb-1.5 flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <div className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-neutral-900/50 border border-neutral-200 dark:border-neutral-800/80 text-xs text-neutral-500 dark:text-neutral-400 shadow-sm">
+                  <h3 className="font-bold text-sm text-neutral-900 dark:text-neutral-100 mb-1.5 flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
                     Clearfeed Administration & Governance
                   </h3>
                   <p className="leading-relaxed font-sans text-xs">
@@ -358,11 +358,11 @@ export const AdminView: React.FC = () => {
                 <div className="p-5 sm:p-6 rounded-3xl border border-rose-500/20 bg-rose-500/5 text-xs shadow-sm">
                   <div className="flex items-start justify-between gap-4 flex-wrap sm:flex-nowrap">
                     <div>
-                      <h3 className="font-bold text-sm text-rose-400 mb-1 flex items-center gap-1.5">
+                      <h3 className="font-bold text-sm text-rose-500 dark:text-rose-400 mb-1 flex items-center gap-1.5">
                         <Trash2 className="w-4 h-4" />
                         Danger Zone: Purge Dummy Data
                       </h3>
-                      <p className="text-neutral-400 font-sans leading-relaxed text-xs max-w-xl">
+                      <p className="text-neutral-500 dark:text-neutral-400 font-sans leading-relaxed text-xs max-w-xl">
                         Clean up sample accounts and initial test posts while permanently preserving your admin credentials.
                       </p>
                     </div>
@@ -383,9 +383,9 @@ export const AdminView: React.FC = () => {
 
             {/* USERS MANAGEMENT TAB */}
             {activeTab === 'users' && (
-              <div className="overflow-x-auto rounded-2xl border border-neutral-800/80 bg-neutral-900/40 shadow-sm">
-                <table className="w-full text-left text-xs text-neutral-200">
-                  <thead className="border-b border-neutral-800 text-[11px] text-neutral-400 uppercase bg-neutral-950/40">
+              <div className="overflow-x-auto rounded-2xl border border-neutral-200 dark:border-neutral-800/80 bg-white dark:bg-neutral-900/40 shadow-sm">
+                <table className="w-full text-left text-xs text-neutral-800 dark:text-neutral-200">
+                  <thead className="border-b border-neutral-200 dark:border-neutral-800 text-[11px] text-neutral-500 dark:text-neutral-400 uppercase bg-neutral-50 dark:bg-neutral-950/40">
                     <tr>
                       <th className="p-3.5">Member</th>
                       <th className="p-3.5">Email</th>
@@ -395,19 +395,19 @@ export const AdminView: React.FC = () => {
                       <th className="p-3.5 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-neutral-800/80">
+                  <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800/80">
                     {usersList.map((u) => {
                       const displayIp = u.lastLoginIp || u.lastActiveIp || u.registrationIp || '—';
                       return (
-                        <tr key={u._id} className="hover:bg-neutral-800/40 transition-colors">
+                        <tr key={u._id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition-colors">
                           <td className="p-3.5 flex items-center gap-2.5">
                             <Avatar user={u} src={u.avatarUrl} name={u.name} size="xs" />
                             <div>
-                              <span className="font-semibold block text-neutral-100">{u.name}</span>
-                              <span className="text-[10px] text-neutral-400">@{u.username}</span>
+                              <span className="font-semibold block text-neutral-900 dark:text-neutral-100">{u.name}</span>
+                              <span className="text-[10px] text-neutral-500 dark:text-neutral-400">@{u.username}</span>
                             </div>
                           </td>
-                          <td className="p-3.5 text-neutral-400">{u.email}</td>
+                          <td className="p-3.5 text-neutral-500 dark:text-neutral-400">{u.email}</td>
                           <td className="p-3.5">
                             <Badge variant={u.role === 'admin' ? 'admin' : 'neutral'}>
                               {u.role === 'admin' ? 'Admin' : 'Member'}
@@ -493,30 +493,30 @@ export const AdminView: React.FC = () => {
             {activeTab === 'posts' && (
               <div className="space-y-3">
                 {postsList.length === 0 ? (
-                  <p className="text-xs text-neutral-400 py-8 text-center">No posts to moderate.</p>
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400 py-8 text-center">No posts to moderate.</p>
                 ) : (
                   postsList.map((p) => (
                     <div
                       key={p._id}
-                      className="p-4 rounded-2xl border border-neutral-800/80 bg-neutral-900/40 flex items-start justify-between gap-3 text-xs shadow-sm"
+                      className="p-4 rounded-2xl border border-neutral-200 dark:border-neutral-800/80 bg-white dark:bg-neutral-900/40 flex items-start justify-between gap-3 text-xs shadow-sm"
                     >
                       <div className="space-y-1.5 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-bold text-neutral-100">@{p.author?.username || 'unknown'}</span>
-                          <span className="text-[11px] text-neutral-400">
+                          <span className="font-bold text-neutral-900 dark:text-neutral-100">@{p.author?.username || 'unknown'}</span>
+                          <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
                             {p.createdAt ? new Date(p.createdAt).toLocaleDateString() : ''}
                           </span>
                           {p.ipAddress && (
                             <span
                               title={`Author IP Address: ${p.ipAddress}`}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-400 font-mono text-[10px] font-bold"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 font-mono text-[10px] font-bold"
                             >
                               <Globe className="w-2.5 h-2.5" />
                               IP: {p.ipAddress}
                             </span>
                           )}
                         </div>
-                        <p className="text-neutral-300 font-sans line-clamp-2">{p.content}</p>
+                        <p className="text-neutral-700 dark:text-neutral-300 font-sans line-clamp-2">{p.content}</p>
                       </div>
 
                       <Button
@@ -541,20 +541,20 @@ export const AdminView: React.FC = () => {
               <div className="space-y-4">
                 {/* Security Metrics */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                  <div className="p-4 rounded-2xl bg-neutral-900/50 border border-neutral-800/80 shadow-sm">
-                    <Activity className="w-5 h-5 text-sky-400 mb-1.5" />
-                    <p className="text-xs text-neutral-400">Total Security Events</p>
-                    <p className="text-xl font-black text-white mt-0.5">{auditTotal}</p>
+                  <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900/50 border border-neutral-200 dark:border-neutral-800/80 shadow-sm">
+                    <Activity className="w-5 h-5 text-sky-500 dark:text-sky-400 mb-1.5" />
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">Total Security Events</p>
+                    <p className="text-xl font-black text-neutral-900 dark:text-white mt-0.5">{auditTotal}</p>
                   </div>
-                  <div className="p-4 rounded-2xl bg-neutral-900/50 border border-neutral-800/80 shadow-sm">
-                    <Globe className="w-5 h-5 text-amber-400 mb-1.5" />
-                    <p className="text-xs text-neutral-400">Guest Actions Monitored</p>
-                    <p className="text-xl font-black text-amber-400 mt-0.5">{auditGuestCount}</p>
+                  <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900/50 border border-neutral-200 dark:border-neutral-800/80 shadow-sm">
+                    <Globe className="w-5 h-5 text-amber-500 dark:text-amber-400 mb-1.5" />
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">Guest Actions Monitored</p>
+                    <p className="text-xl font-black text-amber-600 dark:text-amber-400 mt-0.5">{auditGuestCount}</p>
                   </div>
-                  <div className="p-4 rounded-2xl bg-neutral-900/50 border border-neutral-800/80 shadow-sm">
-                    <Terminal className="w-5 h-5 text-emerald-400 mb-1.5" />
-                    <p className="text-xs text-neutral-400">Active IP Filter</p>
-                    <p className="text-sm font-bold text-neutral-200 mt-1 truncate">
+                  <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900/50 border border-neutral-200 dark:border-neutral-800/80 shadow-sm">
+                    <Terminal className="w-5 h-5 text-emerald-500 dark:text-emerald-400 mb-1.5" />
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">Active IP Filter</p>
+                    <p className="text-sm font-bold text-neutral-800 dark:text-neutral-200 mt-1 truncate">
                       {auditQuery || auditActionFilter || 'Tracking All IPs & Events'}
                     </p>
                   </div>
@@ -570,7 +570,7 @@ export const AdminView: React.FC = () => {
                       onChange={(e) => setAuditQuery(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && fetchAuditLogs(auditQuery, auditActionFilter)}
                       placeholder="Search by IP address or username..."
-                      className="w-full bg-neutral-900/80 text-xs text-neutral-200 placeholder:text-neutral-500 pl-10 pr-3.5 py-2.5 rounded-xl border border-neutral-800 focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 transition-colors"
+                      className="w-full bg-white dark:bg-neutral-900/80 text-xs text-neutral-900 dark:text-neutral-200 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 pl-10 pr-3.5 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 transition-colors"
                     />
                   </div>
 
@@ -580,7 +580,7 @@ export const AdminView: React.FC = () => {
                       setAuditActionFilter(e.target.value);
                       fetchAuditLogs(auditQuery, e.target.value);
                     }}
-                    className="bg-neutral-900 text-xs text-neutral-200 px-3 py-2.5 rounded-xl border border-neutral-800 focus:outline-none cursor-pointer"
+                    className="bg-white dark:bg-neutral-900 text-xs text-neutral-900 dark:text-neutral-200 px-3 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 focus:outline-none cursor-pointer"
                   >
                     <option value="">All Security Events</option>
                     <option value="guest_login">Guest Logins</option>
@@ -604,14 +604,14 @@ export const AdminView: React.FC = () => {
                 </div>
 
                 {/* Logs Table */}
-                <div className="overflow-x-auto rounded-2xl border border-neutral-800/80 bg-neutral-900/40 shadow-sm">
+                <div className="overflow-x-auto rounded-2xl border border-neutral-200 dark:border-neutral-800/80 bg-white dark:bg-neutral-900/40 shadow-sm">
                   {auditLogs.length === 0 ? (
-                    <div className="py-16 text-center text-xs text-neutral-400">
+                    <div className="py-16 text-center text-xs text-neutral-500 dark:text-neutral-400">
                       No security audit logs found matching current criteria.
                     </div>
                   ) : (
-                    <table className="w-full text-left text-xs text-neutral-200">
-                      <thead className="border-b border-neutral-800 text-[11px] text-neutral-400 uppercase bg-neutral-950/40">
+                    <table className="w-full text-left text-xs text-neutral-800 dark:text-neutral-200">
+                      <thead className="border-b border-neutral-200 dark:border-neutral-800 text-[11px] text-neutral-500 dark:text-neutral-400 uppercase bg-neutral-50 dark:bg-neutral-950/40">
                         <tr>
                           <th className="p-3.5">Time</th>
                           <th className="p-3.5">Actor</th>
@@ -620,14 +620,14 @@ export const AdminView: React.FC = () => {
                           <th className="p-3.5">Details</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-neutral-800/80">
+                      <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800/80">
                         {auditLogs.map((log) => (
-                          <tr key={log._id} className="hover:bg-neutral-800/40 transition-colors">
-                            <td className="p-3.5 whitespace-nowrap text-neutral-400 text-[11px]">
+                          <tr key={log._id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition-colors">
+                            <td className="p-3.5 whitespace-nowrap text-neutral-500 dark:text-neutral-400 text-[11px]">
                               {new Date(log.createdAt).toLocaleString()}
                             </td>
                             <td className="p-3.5 font-bold whitespace-nowrap">
-                              <span className={log.username === 'guest' ? 'text-amber-400' : 'text-sky-400'}>
+                              <span className={log.username === 'guest' ? 'text-amber-600 dark:text-amber-400' : 'text-sky-600 dark:text-sky-400'}>
                                 @{log.username}
                               </span>
                             </td>
@@ -635,7 +635,7 @@ export const AdminView: React.FC = () => {
                               {renderActionBadge(log.action)}
                             </td>
                             <td className="p-3.5 whitespace-nowrap">
-                              <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-neutral-200">
+                              <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-neutral-800 dark:text-neutral-200">
                                 <span>{log.ipAddress}</span>
                                 {log.ipAddress && log.ipAddress !== 'Unknown' && (
                                   <button

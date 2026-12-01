@@ -9,6 +9,7 @@ import meshStorage, {
 import { generateIdentityKeypair } from '../crypto/meshCrypto';
 import meshTransport, { TransportState } from '../transport/meshTransport';
 import meshRouter from '../routing/meshRouter';
+import tauriMeshBridge from '../transport/tauriMeshBridge';
 
 interface MeshContextValue {
   identity: MeshIdentity | null;
@@ -80,8 +81,12 @@ export const MeshProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, []);
 
   useEffect(() => {
-    meshTransport.initialize();
-    refreshMeshState();
+    (async () => {
+      const id = await getOrCreateIdentity();
+      setIdentity(id);
+      await meshTransport.initialize(id);
+      await refreshMeshState();
+    })();
 
     const unsubTransport = meshTransport.onStateChange((state) => {
       setTransportState(state);
@@ -131,6 +136,13 @@ export const MeshProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setSettings((prev) => {
       const updated = { ...prev, ...newSettings };
       meshStorage.saveSettings(updated);
+      if (typeof newSettings.batterySaving === 'boolean') {
+        meshRouter.setBatterySaverMode(newSettings.batterySaving);
+        tauriMeshBridge.setBatterySaver(newSettings.batterySaving).catch(() => {});
+      }
+      if (typeof newSettings.relayEnabled === 'boolean') {
+        tauriMeshBridge.setRelayEnabled(newSettings.relayEnabled).catch(() => {});
+      }
       return updated;
     });
   }, []);

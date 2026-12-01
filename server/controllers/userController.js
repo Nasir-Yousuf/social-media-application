@@ -60,6 +60,10 @@ exports.getProfileByUsername = async (req, res) => {
               xp: typingProfile.xp || 0,
               badges: typingProfile.badges || ['⌨️ Keyboard Initiate'],
               duelsWon: duelsWonCount || 0,
+              totalRaces: typingProfile.totalRaces || 0,
+              totalWins: typingProfile.totalWins || 0,
+              highestRaceWpm: typingProfile.highestRaceWpm || 0,
+              level: typingProfile.level || 1,
             }
           : {
               bestWpm: 0,
@@ -71,6 +75,10 @@ exports.getProfileByUsername = async (req, res) => {
               xp: 0,
               badges: ['⌨️ Keyboard Initiate'],
               duelsWon: duelsWonCount || 0,
+              totalRaces: 0,
+              totalWins: 0,
+              highestRaceWpm: 0,
+              level: 1,
             },
       },
     });

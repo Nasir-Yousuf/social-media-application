@@ -6,6 +6,30 @@ class SocketService {
     this.isConnected = false;
     this.currentToken = null;
     this.listeners = new Map();
+    this.connectionListeners = new Set();
+  }
+
+  getIsConnected() {
+    return Boolean(this.isConnected || this.socket?.connected);
+  }
+
+  onConnectionChange(cb) {
+    if (typeof cb !== 'function') return () => {};
+    this.connectionListeners.add(cb);
+    try {
+      cb(this.isConnected);
+    } catch (_) {}
+    return () => {
+      this.connectionListeners.delete(cb);
+    };
+  }
+
+  notifyConnectionChange(connected) {
+    for (const cb of this.connectionListeners) {
+      try {
+        cb(connected);
+      } catch (_) {}
+    }
   }
 
   getSocketServerUrl() {
@@ -97,11 +121,13 @@ class SocketService {
       if (this.currentToken) {
         this.socket.emit('auth:identify', { token: this.currentToken });
       }
+      this.notifyConnectionChange(true);
     });
 
     this.socket.on('disconnect', (reason) => {
       this.isConnected = false;
       console.log('🔌 Socket disconnected:', reason);
+      this.notifyConnectionChange(false);
     });
 
     this.socket.on('connect_error', (error) => {
@@ -286,6 +312,121 @@ class SocketService {
 
   leaveGroupCall({ roomId }) {
     this.emit('group-call:leave', { roomId });
+  }
+
+  // Promise-based Socket.IO emitter with connection wait & ack timeout
+  emitWithAck(event, payload = {}, timeoutMs = 8000) {
+    return new Promise((resolve, reject) => {
+      const sock = this.connect();
+      if (!sock) {
+        reject(new Error('Real-time socket unavailable.'));
+        return;
+      }
+
+      const sendNow = () => {
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            reject(new Error(`Request timed out (${event}).`));
+          }
+        }, timeoutMs);
+
+        sock.emit(event, payload, (res) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          if (res && res.success === false) {
+            reject(new Error(res.error || 'Action failed.'));
+          } else {
+            resolve(res || { success: true });
+          }
+        });
+      };
+
+      if (sock.connected) {
+        sendNow();
+      } else {
+        const waitTimer = setTimeout(() => {
+          sock.off('connect', onConnect);
+          reject(new Error('Unable to connect to real-time race server.'));
+        }, 5000);
+        const onConnect = () => {
+          clearTimeout(waitTimer);
+          if (this.currentToken) {
+            sock.emit('auth:identify', { token: this.currentToken }, () => sendNow());
+          } else {
+            sendNow();
+          }
+        };
+        sock.once('connect', onConnect);
+      }
+    });
+  }
+
+  // 3D Multiplayer Typing Race Rooms
+  createRaceRoom(payload) {
+    return this.emitWithAck('race:create_room', payload);
+  }
+
+  joinRaceRoom({ code, carConfig = null }) {
+    return this.emitWithAck('race:join_room', { code, carConfig });
+  }
+
+  leaveRaceRoom(code) {
+    return this.emitWithAck('race:leave_room', { code });
+  }
+
+  setRaceReady(code, isReady) {
+    return this.emitWithAck('race:ready', { code, isReady });
+  }
+
+  updateRaceConfig(code, updates) {
+    return this.emitWithAck('race:update_config', { code, updates });
+  }
+
+  updateRaceGarage(code, carConfig) {
+    return this.emitWithAck('race:update_garage', { code, carConfig });
+  }
+
+  addRaceBot(code, targetWpm = null) {
+    return this.emitWithAck('race:add_bot', { code, targetWpm });
+  }
+
+  removeRaceBot(code, botId) {
+    return this.emitWithAck('race:remove_bot', { code, botId });
+  }
+
+  kickRacePlayer(code, targetUserId) {
+    return this.emitWithAck('race:kick_player', { code, targetUserId });
+  }
+
+  closeRaceRoom(code) {
+    return this.emitWithAck('race:close_room', { code });
+  }
+
+  startRaceRoom(code) {
+    return this.emitWithAck('race:start', { code });
+  }
+
+  sendRaceProgressDelta(payload) {
+    this.emit('race:progress_delta', payload);
+  }
+
+  returnRaceToLobby(code) {
+    return this.emitWithAck('race:return_to_lobby', { code });
+  }
+
+  joinRaceMatchmaking({ mode = 'words_100', difficulty = 'intermediate', carConfig = null }) {
+    return this.emitWithAck('race:matchmake_join', { mode, difficulty, carConfig });
+  }
+
+  leaveRaceMatchmaking() {
+    this.emit('race:matchmake_leave', {});
+  }
+
+  leaveMatchmaking() {
+    this.leaveRaceMatchmaking();
   }
 }
 

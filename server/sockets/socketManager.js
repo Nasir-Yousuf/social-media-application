@@ -7,6 +7,7 @@ const Conversation = require('../models/Conversation');
 const Notification = require('../models/Notification');
 const callSessionManager = require('../services/callSessionManager');
 const { spaceSessionManager, SpaceRole } = require('../services/spaceSessionManager');
+const { raceRoomManager } = require('../services/raceRoomManager');
 const { isCoAdmin } = require('../controllers/authController');
 
 let ioInstance = null;
@@ -66,6 +67,7 @@ function initSocket(server) {
 
   ioInstance = io;
   callSessionManager.setIO(io);
+  raceRoomManager.setIO(io);
 
   // Authentication Middleware
   io.use(async (socket, next) => {
@@ -1321,6 +1323,305 @@ function initSocket(server) {
     socket.on('space:signal', handleSignal);
 
     // ==========================================
+    // 4B. 3D MULTIPLAYER TYPING RACE ROOMS (Server-Authoritative)
+    // ==========================================
+    const requireSocketRaceAuth = (ack) => {
+      const actorId = (socket.userId || userId || '').toString();
+      if (!actorId || !socket.user) {
+        const msg = 'Please sign in or continue as guest to join multiplayer races.';
+        socket.emit('race:error', { message: msg });
+        if (typeof ack === 'function') ack({ success: false, error: msg });
+        return null;
+      }
+      return actorId;
+    };
+
+    socket.on('race:create_room', async (data = {}, ack) => {
+      const actorId = requireSocketRaceAuth(ack);
+      if (!actorId) return;
+      try {
+        const room = await raceRoomManager.createRoom({
+          hostUser: socket.user,
+          socketId: socket.id,
+          name: data?.name,
+          visibility: data?.visibility || 'private',
+          config: data?.config || {},
+          carConfig: data?.carConfig || null,
+          aiBotCount: data?.aiBotCount || 0,
+        });
+        socket.join(`race:${room.code}`);
+        const formatted = raceRoomManager.formatRoomState(room, { includePassage: false });
+        if (room.visibility === 'public') {
+          io.emit('race:public_rooms_updated', { rooms: raceRoomManager.getActivePublicRooms() });
+        }
+        if (typeof ack === 'function') ack({ success: true, room: formatted });
+      } catch (err) {
+        socket.emit('race:error', { message: err.message });
+        if (typeof ack === 'function') ack({ success: false, error: err.message });
+      }
+    });
+
+    socket.on('race:join_room', async ({ code, carConfig } = {}, ack) => {
+      const actorId = requireSocketRaceAuth(ack);
+      if (!actorId) return;
+      try {
+        const res = await raceRoomManager.joinRoom({
+          code,
+          user: socket.user,
+          socketId: socket.id,
+          carConfig: carConfig || null,
+        });
+        const cleanCode = res.room.code;
+        socket.join(`race:${cleanCode}`);
+        io.to(`race:${cleanCode}`).emit('race:room_state', {
+          room: raceRoomManager.formatRoomState(res.room, {
+            includePassage: res.room.status !== 'lobby',
+          }),
+        });
+        if (res.room.visibility === 'public') {
+          io.emit('race:public_rooms_updated', { rooms: raceRoomManager.getActivePublicRooms() });
+        }
+        if (typeof ack === 'function') {
+          ack({ success: true, room: res.state, reconnected: res.reconnected });
+        }
+      } catch (err) {
+        socket.emit('race:error', { message: err.message });
+        if (typeof ack === 'function') ack({ success: false, error: err.message });
+      }
+    });
+
+    socket.on('race:leave_room', async ({ code } = {}, ack) => {
+      const actorId = requireSocketRaceAuth(ack);
+      if (!actorId) return;
+      try {
+        const cleanCode = String(code || '').trim().toUpperCase();
+        socket.leave(`race:${cleanCode}`);
+        const res = await raceRoomManager.leaveRoom(cleanCode, actorId, socket.id);
+        if (res?.room) {
+          io.to(`race:${cleanCode}`).emit('race:room_state', {
+            room: raceRoomManager.formatRoomState(res.room, {
+              includePassage: res.room.status !== 'lobby',
+            }),
+          });
+        }
+        io.emit('race:public_rooms_updated', { rooms: raceRoomManager.getActivePublicRooms() });
+        if (typeof ack === 'function') ack({ success: true });
+      } catch (err) {
+        if (typeof ack === 'function') ack({ success: false, error: err.message });
+      }
+    });
+
+    socket.on('race:ready', async ({ code, isReady } = {}, ack) => {
+      const actorId = requireSocketRaceAuth(ack);
+      if (!actorId) return;
+      try {
+        const room = await raceRoomManager.setReady(code, actorId, isReady);
+        io.to(`race:${room.code}`).emit('race:room_state', {
+          room: raceRoomManager.formatRoomState(room, { includePassage: room.status !== 'lobby' }),
+        });
+        if (typeof ack === 'function') ack({ success: true, room: raceRoomManager.formatRoomState(room) });
+      } catch (err) {
+        socket.emit('race:error', { message: err.message });
+        if (typeof ack === 'function') ack({ success: false, error: err.message });
+      }
+    });
+
+    socket.on('race:update_config', async ({ code, updates } = {}, ack) => {
+      const actorId = requireSocketRaceAuth(ack);
+      if (!actorId) return;
+      try {
+        const room = await raceRoomManager.updateConfig(code, actorId, updates);
+        io.to(`race:${room.code}`).emit('race:room_state', {
+          room: raceRoomManager.formatRoomState(room, { includePassage: false }),
+        });
+        if (typeof ack === 'function') ack({ success: true, room: raceRoomManager.formatRoomState(room) });
+      } catch (err) {
+        socket.emit('race:error', { message: err.message });
+        if (typeof ack === 'function') ack({ success: false, error: err.message });
+      }
+    });
+
+    socket.on('race:update_garage', async ({ code, carConfig } = {}, ack) => {
+      const actorId = requireSocketRaceAuth(ack);
+      if (!actorId) return;
+      try {
+        const room = await raceRoomManager.updateParticipantCar(code, actorId, carConfig);
+        io.to(`race:${room.code}`).emit('race:room_state', {
+          room: raceRoomManager.formatRoomState(room, { includePassage: room.status !== 'lobby' }),
+        });
+        if (typeof ack === 'function') ack({ success: true });
+      } catch (err) {
+        if (typeof ack === 'function') ack({ success: false, error: err.message });
+      }
+    });
+
+    socket.on('race:add_bot', async ({ code, targetWpm } = {}, ack) => {
+      const actorId = requireSocketRaceAuth(ack);
+      if (!actorId) return;
+      try {
+        const { room } = await raceRoomManager.addBotToRoom(code, actorId, targetWpm);
+        io.to(`race:${room.code}`).emit('race:room_state', {
+          room: raceRoomManager.formatRoomState(room, { includePassage: false }),
+        });
+        if (typeof ack === 'function') ack({ success: true });
+      } catch (err) {
+        socket.emit('race:error', { message: err.message });
+        if (typeof ack === 'function') ack({ success: false, error: err.message });
+      }
+    });
+
+    socket.on('race:remove_bot', async ({ code, botId } = {}, ack) => {
+      const actorId = requireSocketRaceAuth(ack);
+      if (!actorId) return;
+      try {
+        const room = await raceRoomManager.removeBotFromRoom(code, actorId, botId);
+        io.to(`race:${room.code}`).emit('race:room_state', {
+          room: raceRoomManager.formatRoomState(room, { includePassage: false }),
+        });
+        if (typeof ack === 'function') ack({ success: true });
+      } catch (err) {
+        socket.emit('race:error', { message: err.message });
+        if (typeof ack === 'function') ack({ success: false, error: err.message });
+      }
+    });
+
+    socket.on('race:kick_player', async ({ code, targetUserId } = {}, ack) => {
+      const actorId = requireSocketRaceAuth(ack);
+      if (!actorId) return;
+      try {
+        const { room, kickedSocketIds } = await raceRoomManager.kickPlayer(code, actorId, targetUserId);
+        for (const sId of kickedSocketIds) {
+          const s = io.sockets.sockets.get(sId);
+          if (s) {
+            s.leave(`race:${room.code}`);
+            s.emit('race:kicked', { code: room.code, reason: 'You were removed from the lobby by the host.' });
+          }
+        }
+        io.to(`race:${room.code}`).emit('race:room_state', {
+          room: raceRoomManager.formatRoomState(room, { includePassage: false }),
+        });
+        if (typeof ack === 'function') ack({ success: true });
+      } catch (err) {
+        socket.emit('race:error', { message: err.message });
+        if (typeof ack === 'function') ack({ success: false, error: err.message });
+      }
+    });
+
+    socket.on('race:close_room', async ({ code } = {}, ack) => {
+      const actorId = requireSocketRaceAuth(ack);
+      if (!actorId) return;
+      try {
+        const res = await raceRoomManager.closeRoom(code, actorId);
+        io.to(`race:${res.code}`).emit('race:room_closed', {
+          code: res.code,
+          reason: 'This room has been closed by the host.',
+        });
+        io.in(`race:${res.code}`).socketsLeave(`race:${res.code}`);
+        io.emit('race:public_rooms_updated', { rooms: raceRoomManager.getActivePublicRooms() });
+        if (typeof ack === 'function') ack({ success: true });
+      } catch (err) {
+        socket.emit('race:error', { message: err.message });
+        if (typeof ack === 'function') ack({ success: false, error: err.message });
+      }
+    });
+
+    socket.on('race:start', async ({ code } = {}, ack) => {
+      const actorId = requireSocketRaceAuth(ack);
+      if (!actorId) return;
+      try {
+        await raceRoomManager.startRace(code, actorId);
+        if (typeof ack === 'function') ack({ success: true });
+      } catch (err) {
+        socket.emit('race:error', { message: err.message });
+        if (typeof ack === 'function') ack({ success: false, error: err.message });
+      }
+    });
+
+    socket.on('race:progress_delta', async (data = {}, ack) => {
+      const actorId = (socket.userId || userId || '').toString();
+      if (!actorId) return;
+      try {
+        const res = await raceRoomManager.submitProgressDelta(data?.code, actorId, data);
+        if (typeof ack === 'function') ack({ success: true, telemetry: res });
+      } catch (err) {
+        if (typeof ack === 'function') ack({ success: false, error: err.message });
+      }
+    });
+
+    socket.on('race:return_to_lobby', async ({ code } = {}, ack) => {
+      const actorId = requireSocketRaceAuth(ack);
+      if (!actorId) return;
+      try {
+        const room = await raceRoomManager.returnToLobby(code, actorId);
+        io.to(`race:${room.code}`).emit('race:room_state', {
+          room: raceRoomManager.formatRoomState(room, { includePassage: false }),
+        });
+        if (typeof ack === 'function') ack({ success: true, room: raceRoomManager.formatRoomState(room) });
+      } catch (err) {
+        socket.emit('race:error', { message: err.message });
+        if (typeof ack === 'function') ack({ success: false, error: err.message });
+      }
+    });
+
+    socket.on('race:matchmake_join', async ({ mode, difficulty, carConfig } = {}, ack) => {
+      const actorId = requireSocketRaceAuth(ack);
+      if (!actorId) return;
+      try {
+        const res = await raceRoomManager.joinMatchmaking({
+          user: socket.user,
+          socketId: socket.id,
+          mode,
+          difficulty,
+          carConfig,
+        });
+
+        if (res.matched && res.room) {
+          const roomCode = res.room.code;
+          for (const entry of res.matchedEntries) {
+            const peerSock = io.sockets.sockets.get(entry.socketId);
+            if (peerSock) {
+              peerSock.join(`race:${roomCode}`);
+            }
+          }
+          const formatted = raceRoomManager.formatRoomState(res.room, { includePassage: false });
+          io.to(`race:${roomCode}`).emit('race:match_found', { room: formatted });
+
+          // Auto-start Quick Match countdown after brief staging window unless host starts sooner
+          if (raceRoomManager.quickMatchAutoStartMs > 0) {
+            res.room.quickMatchTimer = setTimeout(() => {
+              const current = raceRoomManager.rooms.get(roomCode);
+              if (current && current.status === 'lobby' && current.participants.size >= 2) {
+                raceRoomManager.startRace(roomCode, current.hostId, { bypassHostCheck: true }).catch(() => {});
+              }
+            }, raceRoomManager.quickMatchAutoStartMs);
+          }
+
+          if (typeof ack === 'function') ack({ success: true, matched: true, room: formatted });
+        } else {
+          socket.emit('race:matchmake_status', {
+            searching: true,
+            queuePosition: res.queuePosition,
+            queueSize: res.queueSize,
+          });
+          if (typeof ack === 'function') {
+            ack({ success: true, matched: false, queuePosition: res.queuePosition, queueSize: res.queueSize });
+          }
+        }
+      } catch (err) {
+        socket.emit('race:error', { message: err.message });
+        if (typeof ack === 'function') ack({ success: false, error: err.message });
+      }
+    });
+
+    socket.on('race:matchmake_leave', (_, ack) => {
+      const actorId = (socket.userId || userId || '').toString();
+      if (actorId) {
+        raceRoomManager.leaveMatchmaking(actorId);
+      }
+      if (typeof ack === 'function') ack({ success: true });
+    });
+
+    // ==========================================
     // 5. DISCONNECTION & CLEANUP
     // ==========================================
     socket.on('disconnect', () => {
@@ -1360,6 +1661,10 @@ function initSocket(server) {
       // Cleanup Spaces Authoritative Engine (handles 180s Host grace window & Co-Host survivability)
       if (currentUserId) {
         spaceSessionManager.handleSocketDisconnect(currentUserId, socket.id, io);
+        const raceUpdates = raceRoomManager.handleSocketDisconnect(currentUserId, socket.id);
+        for (const upd of raceUpdates) {
+          io.to(`race:${upd.code}`).emit('race:room_state', { room: upd.state });
+        }
       }
     });
   });
@@ -1514,9 +1819,20 @@ function broadcastMessageDeleted(conversationId, messageId, participantIds = [])
   }
 }
 
+function getOnlineUserIds() {
+  return Array.from(onlineUsers.keys());
+}
+
+function isUserOnline(targetUserId) {
+  if (!targetUserId) return false;
+  return onlineUsers.has(targetUserId.toString());
+}
+
 module.exports = {
   initSocket,
   getIO,
+  getOnlineUserIds,
+  isUserOnline,
   broadcastChatMessage,
   broadcastTypingStatus,
   broadcastNotification,

@@ -17,8 +17,14 @@ export const RegisterPage = () => {
   const fileInputRef = useRef(null);
 
   const searchParams = new URLSearchParams(location.search);
-  const redirectTarget = location.state?.from?.pathname || searchParams.get('redirect') || '/';
-  const from = redirectTarget === '/login' || redirectTarget === '/register' ? '/' : redirectTarget;
+  const fromState = location.state?.from;
+  const redirectTarget = fromState
+    ? `${fromState.pathname || '/'}${fromState.search || ''}`
+    : searchParams.get('redirect') || '/';
+  const from =
+    redirectTarget.startsWith('/login') || redirectTarget.startsWith('/register')
+      ? '/'
+      : redirectTarget;
 
   const [formData, setFormData] = useState({
     name: '',

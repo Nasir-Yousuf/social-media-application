@@ -1,640 +1,487 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ChevronLeft,
-  ChevronRight,
-  Settings,
-  Trophy,
-  Star,
-  Zap,
+  Activity,
+  Bot,
+  ChevronUp,
+  Clock,
+  Eye,
+  Flag,
+  Gauge,
+  LogOut,
+  SlidersHorizontal,
+  Target,
   Volume2,
   VolumeX,
-  Gauge,
-  Crown,
-  MapPin,
-  Check,
-  Users,
+  Zap,
 } from 'lucide-react';
-import { CAR_CATALOG } from '../../../utils/racingStorage';
 import racingAudio from '../../../utils/racingAudio';
 
-/**
- * Racing HUD matching Reference Image 1:
- * - Top header with TYPE RACE logo, Stars, Rank, and Settings
- * - Top-center futuristic typing console with text progress
- * - Top-right Neon Coast minimap with live racer dots & round indicator
- * - Left vertical race standings (1 to 6) with car icons
- * - Mid-left track radar circle
- * - Bottom-left "Change Your Car" carousel drawer
- * - Bottom-right circular glowing Speedometer (KM/H + Gear + Nitro)
- * - Bottom center status banner: "Keep typing. Keep moving. 🚀"
- */
-export const RacingHUD = ({
-  textPrompt = '',
-  typedText = '',
-  currentLetterCount = 0,
-  totalLetters = 200,
+export default function RacingHUD({
+  passageText = '',
+  verifiedIndex = 0,
+  wrongChar = '',
   wpm = 0,
-  speedKmH = 0,
   accuracy = 100,
-  gear = 4,
-  nitroPercent = 85,
-  isNitroActive = false,
-  onActivateNitro = () => {},
-  selectedCar = null,
-  onSelectCar = () => {},
+  progress = 0,
+  remainingMs = null,
+  modeSpec = null,
   racers = [],
-  userRank = 2,
-  stars = 3420,
-  trackName = 'Neon Coast',
-  round = '1/3',
-  onBack = () => {},
-  onOpenInvite = () => {},
-}) => {
-  const [isMuted, setIsMuted] = useState(() => racingAudio.getMuted());
-  const [carCarouselIndex, setCarCarouselIndex] = useState(0);
+  localUserId = '',
+  racePhase = 'racing', // 'countdown' | 'racing' | 'finished'
+  countdownSeconds = 3,
+  overtakeBanner = '',
+  prefer2D = false,
+  onToggle2D = null,
+  onLeaveRace = null,
+  onTypeCharacter = null,
+  onBackspace = null,
+}) {
+  const inputRef = useRef(null);
+  const activeCursorRef = useRef(null);
+  const [audioOpen, setAudioOpen] = useState(false);
+  const [audioSettings, setAudioSettings] = useState(() => racingAudio.getSettings());
+  const [focused, setFocused] = useState(true);
 
-  const cockpitRef = useRef(null);
-  const activeCharRef = useRef(null);
-
-  // Split text for high-precision typing rendering
-  const typedLength = typedText.length;
-
-  // Auto-scroll cockpit console to keep the active typing line comfortably centered
+  // Keep mobile + desktop hidden input focused during countdown/racing
   useEffect(() => {
-    if (activeCharRef.current && cockpitRef.current) {
-      const container = cockpitRef.current;
-      const charEl = activeCharRef.current;
-      const containerRect = container.getBoundingClientRect();
-      const charRect = charEl.getBoundingClientRect();
+    if (racePhase === 'racing' || racePhase === 'countdown') {
+      inputRef.current?.focus({ preventScroll: true });
+    }
+  }, [racePhase]);
 
-      if (charRect.bottom > containerRect.bottom - 12 || charRect.top < containerRect.top + 8) {
-        charEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  // Smooth auto-scroll passage window so active word always stays visible
+  useEffect(() => {
+    if (!activeCursorRef.current) return;
+    activeCursorRef.current.scrollIntoView({
+      block: 'center',
+      behavior: 'auto',
+    });
+  }, [verifiedIndex]);
+
+  const syncAudioUI = () => {
+    setAudioSettings({ ...racingAudio.getSettings() });
+  };
+
+  const handleUnlockAudio = () => {
+    racingAudio.unlockFromGesture();
+  };
+
+  const toggleMasterMute = () => {
+    racingAudio.unlockFromGesture();
+    racingAudio.setMuted(!audioSettings.isMuted);
+    syncAudioUI();
+  };
+
+  const rankedRacers = useMemo(() => {
+    return [...racers].sort((a, b) => (a.rank || 99) - (b.rank || 99));
+  }, [racers]);
+
+  const localRacer = rankedRacers.find((r) => r.userId === localUserId);
+  const localRank = localRacer?.rank || 1;
+
+  const wordsRemaining = useMemo(() => {
+    if (!passageText) return 0;
+    const rest = passageText.slice(verifiedIndex).trim();
+    return rest ? rest.split(/\s+/).length : 0;
+  }, [passageText, verifiedIndex]);
+
+  const formatTimer = (ms) => {
+    if (ms === null || ms === undefined) return null;
+    const totalSec = Math.max(0, Math.ceil(ms / 1000));
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return mins > 0 ? `${mins}:${String(secs).padStart(2, '0')}` : `${secs}s`;
+  };
+
+  // Render passage tokens word-by-word so words never wrap awkwardly mid-word
+  const renderedPassage = useMemo(() => {
+    if (!passageText) return null;
+    const segments = passageText.split(/(\s+)/);
+    let offset = 0;
+
+    return segments.map((seg, segIdx) => {
+      const start = offset;
+      offset += seg.length;
+
+      // Whitespace segment
+      if (/^\s+$/.test(seg)) {
+        const isDone = start < verifiedIndex;
+        const isCurrent = start === verifiedIndex;
+        return (
+          <span
+            key={segIdx}
+            ref={isCurrent ? activeCursorRef : undefined}
+            className={`inline-block min-w-[0.42em] rounded-sm ${
+              isCurrent
+                ? wrongChar
+                  ? 'bg-rose-500/80 text-white border-b-2 border-rose-300'
+                  : 'bg-sky-400/35 border-b-2 border-sky-400 animate-pulse'
+                : isDone
+                  ? 'text-emerald-400/50'
+                  : 'text-slate-600'
+            }`}
+          >
+            {'\u00A0'}
+          </span>
+        );
       }
+
+      // Word token
+      const wordDone = start + seg.length <= verifiedIndex;
+      const wordUntouched = start > verifiedIndex;
+
+      if (wordDone) {
+        return (
+          <span key={segIdx} className="text-emerald-400">
+            {seg}
+          </span>
+        );
+      }
+
+      if (wordUntouched) {
+        return (
+          <span key={segIdx} className="text-slate-300/85">
+            {seg}
+          </span>
+        );
+      }
+
+      // Active word: render char-by-char
+      return (
+        <span key={segIdx} className="inline">
+          {seg.split('').map((ch, cIdx) => {
+            const absIdx = start + cIdx;
+            const isTyped = absIdx < verifiedIndex;
+            const isCursor = absIdx === verifiedIndex;
+
+            return (
+              <span
+                key={absIdx}
+                ref={isCursor ? activeCursorRef : undefined}
+                className={
+                  isTyped
+                    ? 'text-emerald-400'
+                    : isCursor
+                      ? wrongChar
+                        ? 'bg-rose-500/90 text-white rounded px-[1px] border-b-2 border-rose-200'
+                        : 'bg-sky-500/30 text-white rounded px-[1px] border-b-2 border-sky-400'
+                      : 'text-slate-300'
+                }
+              >
+                {ch}
+              </span>
+            );
+          })}
+        </span>
+      );
+    });
+  }, [passageText, verifiedIndex, wrongChar]);
+
+  const handleInputChange = (e) => {
+    handleUnlockAudio();
+    if (e.nativeEvent?.inputType === 'insertFromPaste' || e.nativeEvent?.inputType === 'insertFromDrop') {
+      e.target.value = '';
+      return;
     }
-  }, [typedLength]);
-
-  // Parse words and spaces into intact word tokens so words NEVER break across lines
-  const wordsTokens = useMemo(() => {
-    const tokens = [];
-    const regex = /(\S+)(\s*)/g;
-    let match;
-
-    while ((match = regex.exec(textPrompt)) !== null) {
-      const wordText = match[1];
-      const spaceText = match[2];
-      const wordStart = match.index;
-      const wordEnd = wordStart + wordText.length;
-      const spaceStart = wordEnd;
-      const spaceEnd = spaceStart + spaceText.length;
-
-      tokens.push({
-        wordText,
-        spaceText,
-        wordStart,
-        wordEnd,
-        spaceStart,
-        spaceEnd,
-      });
+    const val = e.target.value;
+    if (!val) return;
+    for (const ch of val) {
+      if (onTypeCharacter) onTypeCharacter(ch);
     }
-    return tokens;
-  }, [textPrompt]);
-
-  const toggleMute = () => {
-    const next = !isMuted;
-    setIsMuted(next);
-    racingAudio.setMuted(next);
+    e.target.value = '';
   };
 
-  const handlePrevCar = () => {
-    setCarCarouselIndex((prev) => (prev > 0 ? prev - 1 : CAR_CATALOG.length - 1));
+  const handleInputKeyDown = (e) => {
+    handleUnlockAudio();
+    if (e.repeat) {
+      e.preventDefault();
+      return;
+    }
+    if (e.key === 'Backspace') {
+      e.preventDefault();
+      if (onBackspace) onBackspace();
+      return;
+    }
+    if (e.key === 'Tab' || e.key === 'Enter') {
+      e.preventDefault();
+    }
   };
-
-  const handleNextCar = () => {
-    setCarCarouselIndex((prev) => (prev < CAR_CATALOG.length - 1 ? prev + 1 : 0));
-  };
-
-  // Speedometer needle angle calculation (from -120deg to +120deg)
-  const clampedSpeed = Math.min(220, Math.max(0, speedKmH));
-  const needleAngle = -120 + (clampedSpeed / 220) * 240;
-
-  // Split text for high-precision typing rendering
-  const currentTargetChar = textPrompt[typedLength] || '';
-  const remainingText = textPrompt.slice(typedLength + 1);
 
   return (
-    <div className="absolute inset-0 pointer-events-none flex flex-col justify-between p-2 sm:p-3.5 select-none font-sans overflow-hidden">
-      {/* ========================================================
-          1. TOP NAVIGATION / STATUS BAR (Image 1)
-      ======================================================== */}
-      <div className="w-full flex items-center justify-between pointer-events-auto z-20">
-        {/* Left: Back Arrow & TYPE RACE Brand */}
-        <div className="flex items-center gap-3">
-          <button
-            onClick={onBack}
-            className="w-10 h-10 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-700/60 backdrop-blur-md flex items-center justify-center text-slate-300 hover:text-white transition shadow-lg active:scale-95"
-            title="Exit Race"
-          >
-            <ChevronLeft size={22} />
-          </button>
+    <div className="flex flex-col gap-2.5 w-full">
+      {/* Top Telemetry + Controls Bar */}
+      <div className="relative flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-950/90 px-3 sm:px-4 py-2 backdrop-blur-md">
+        <div className="flex flex-wrap items-center gap-3 sm:gap-5">
+          {/* Position Pill */}
+          <div className="flex items-center gap-1.5 rounded-xl bg-sky-500/15 border border-sky-500/30 px-2.5 py-1">
+            <Flag className="w-3.5 h-3.5 text-sky-400" />
+            <span className="font-mono text-xs sm:text-sm font-black text-white">
+              #{localRank}
+            </span>
+            <span className="text-[11px] text-slate-400">/ {Math.max(1, rankedRacers.length)}</span>
+          </div>
 
-          <div className="flex flex-col">
-            <div className="flex items-center gap-1.5">
-              <span className="text-xl font-black italic tracking-wider bg-gradient-to-r from-cyan-400 via-sky-300 to-fuchsia-400 bg-clip-text text-transparent drop-shadow-[0_0_12px_rgba(56,189,248,0.5)]">
-                TYPE<span className="text-white">RACE</span>
+          {/* WPM */}
+          <div className="flex items-center gap-1.5">
+            <Zap className="w-4 h-4 text-emerald-400" />
+            <div>
+              <span className="font-mono text-base sm:text-lg font-black text-emerald-400" data-testid="hud-wpm">
+                {Math.round(wpm)}
               </span>
+              <span className="ml-1 text-[10px] uppercase font-bold text-slate-400">WPM</span>
             </div>
-            <span className="text-[10px] font-semibold tracking-widest text-slate-400 uppercase">
-              Type. Drive. Win.
-            </span>
-          </div>
-        </div>
-
-        {/* Right Badges: Invite, Stars, Trophy Rank, Sound & Settings */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          {/* Invite Racers Button */}
-          <button
-            onClick={onOpenInvite}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-600/30 to-blue-600/30 hover:from-cyan-600/50 hover:to-blue-600/50 border border-cyan-400/40 backdrop-blur-md text-cyan-300 hover:text-white text-xs sm:text-sm font-bold shadow-md shadow-cyan-950/20 active:scale-95 transition"
-            title="Invite Racers to Live Highway Duel"
-          >
-            <Users size={14} className="text-cyan-400" />
-            <span className="hidden sm:inline">Invite Racers</span>
-          </button>
-
-          {/* Adaptive AI Badge */}
-          <div
-            className="hidden md:flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900/80 border border-purple-500/30 backdrop-blur-md text-purple-300 text-xs font-bold shadow-md shadow-purple-950/20"
-            title="Adaptive AI: Rivals adjust to your typing speed so you can win and reach the podium!"
-          >
-            <Zap size={13} className="text-purple-400 fill-purple-400" />
-            <span>Adaptive AI</span>
           </div>
 
-          {/* Star Currency */}
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/80 border border-amber-500/30 backdrop-blur-md text-amber-300 text-xs sm:text-sm font-bold shadow-md shadow-amber-950/20">
-            <Star size={14} className="fill-amber-400 text-amber-400" />
-            <span>{stars.toLocaleString()}</span>
-          </div>
-
-          {/* Trophy Rank */}
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/80 border border-cyan-500/30 backdrop-blur-md text-cyan-300 text-xs sm:text-sm font-bold shadow-md shadow-cyan-950/20">
-            <Trophy size={14} className="fill-cyan-400 text-cyan-400" />
-            <span>#{userRank}</span>
-          </div>
-
-          {/* Mute toggle */}
-          <button
-            onClick={toggleMute}
-            className="w-9 h-9 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-700/60 backdrop-blur-md flex items-center justify-center text-slate-300 hover:text-white transition"
-            title={isMuted ? 'Unmute SFX' : 'Mute SFX'}
-          >
-            {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-          </button>
-
-          {/* Settings button */}
-          <button
-            onClick={toggleMute}
-            className="w-9 h-9 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-700/60 backdrop-blur-md flex items-center justify-center text-slate-300 hover:text-white transition"
-            title="Settings"
-          >
-            <Settings size={16} />
-          </button>
-        </div>
-      </div>
-
-      {/* ========================================================
-          2. TOP-CENTER TYPING HUD CONSOLE & MINIMAP (Image 1)
-      ======================================================== */}
-      <div className="w-full flex items-start justify-between gap-4 pointer-events-auto z-10 mt-1">
-        {/* Left Standings HUD (Described in section 3 below) - Placeholders for flex balance */}
-        <div className="hidden lg:block w-48 xl:w-56" />
-
-        {/* Center: The Futuristic Cockpit Typing Box */}
-        <div className="flex-1 max-w-2xl mx-auto flex flex-col items-center">
-          <div className="text-center mb-1">
-            <span className="text-xs sm:text-sm font-semibold tracking-wide text-slate-300 drop-shadow">
-              Type the next {totalLetters} letters to move your car
-            </span>
-          </div>
-
-          {/* Glassmorphic Cockpit Bracket */}
-          <div className="relative w-full px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-slate-950/85 border border-cyan-500/40 backdrop-blur-xl shadow-[0_0_20px_rgba(6,182,212,0.18)]">
-            {/* Cyber Corner Accents */}
-            <div className="absolute -top-1 -left-1 w-2.5 h-2.5 border-t-2 border-l-2 border-cyan-400" />
-            <div className="absolute -top-1 -right-1 w-2.5 h-2.5 border-t-2 border-r-2 border-cyan-400" />
-            <div className="absolute -bottom-1 -left-1 w-2.5 h-2.5 border-b-2 border-l-2 border-cyan-400" />
-            <div className="absolute -bottom-1 -right-1 w-2.5 h-2.5 border-b-2 border-r-2 border-cyan-400" />
-
-            {/* Stationary Cockpit Typing Display: Words NEVER break across lines and glyph width is 100% stable */}
-            <div
-              ref={cockpitRef}
-              className="font-mono text-xs sm:text-sm tracking-normal leading-relaxed select-none min-h-[38px] max-h-[58px] overflow-y-auto no-scrollbar text-left w-full"
-            >
-              {wordsTokens.map((token, tIdx) => {
-                return (
-                  <React.Fragment key={tIdx}>
-                    {/* Whole Word Token: inline-block + whitespace-nowrap guarantees the word is never split across lines */}
-                    <span className="inline-block whitespace-nowrap">
-                      {token.wordText.split('').map((char, cIdx) => {
-                        const globalIdx = token.wordStart + cIdx;
-                        const isTyped = globalIdx < typedLength;
-                        const isCurrent = globalIdx === typedLength;
-
-                        if (isTyped) {
-                          return (
-                            <span
-                              key={globalIdx}
-                              className="inline-block w-[1ch] text-center font-semibold text-emerald-400 drop-shadow-[0_0_6px_rgba(52,211,153,0.6)]"
-                            >
-                              {char}
-                            </span>
-                          );
-                        }
-
-                        if (isCurrent) {
-                          return (
-                            <span
-                              key={globalIdx}
-                              ref={activeCharRef}
-                              className="relative inline-block w-[1ch] text-center font-semibold text-white bg-cyan-500/40 rounded-xs ring-1 ring-cyan-400 shadow-[0_0_10px_#38bdf8] animate-pulse"
-                            >
-                              {char}
-                            </span>
-                          );
-                        }
-
-                        return (
-                          <span
-                            key={globalIdx}
-                            className="inline-block w-[1ch] text-center font-semibold text-slate-400/80"
-                          >
-                            {char}
-                          </span>
-                        );
-                      })}
-                    </span>
-
-                    {/* Trailing Space Token: Serves as the natural line-break boundary with identical 1ch width */}
-                    {token.spaceText.split('').map((_, sIdx) => {
-                      const globalIdx = token.spaceStart + sIdx;
-                      const isTyped = globalIdx < typedLength;
-                      const isCurrent = globalIdx === typedLength;
-
-                      if (isCurrent) {
-                        return (
-                          <span
-                            key={globalIdx}
-                            ref={activeCharRef}
-                            className="relative inline-block w-[1ch] text-center font-semibold text-cyan-300 bg-cyan-500/30 rounded-xs ring-1 ring-cyan-400 shadow-[0_0_8px_#38bdf8] animate-pulse"
-                          >
-                            &nbsp;
-                          </span>
-                        );
-                      }
-
-                      return (
-                        <span
-                          key={globalIdx}
-                          className={`inline-block w-[1ch] text-center font-semibold ${
-                            isTyped ? 'text-emerald-400' : 'text-slate-600'
-                          }`}
-                        >
-                          &nbsp;
-                        </span>
-                      );
-                    })}
-                  </React.Fragment>
-                );
-              })}
-            </div>
-
-            {/* Glowing Dual Progress Bar + Counter */}
-            <div className="mt-1.5 flex items-center justify-between gap-2.5 text-[11px] font-bold text-slate-400 font-mono">
-              <div className="flex-1 h-1.5 rounded-full bg-slate-900 border border-slate-800 overflow-hidden relative">
-                <div
-                  className="h-full bg-gradient-to-r from-cyan-400 via-sky-400 to-fuchsia-500 rounded-full transition-all duration-150 shadow-[0_0_8px_rgba(56,189,248,0.8)]"
-                  style={{ width: `${Math.min(100, (currentLetterCount / totalLetters) * 100)}%` }}
-                />
-              </div>
-              <span className="text-cyan-300 drop-shadow text-[11px]">
-                {currentLetterCount} / {totalLetters}
+          {/* Accuracy */}
+          <div className="flex items-center gap-1.5">
+            <Target className="w-4 h-4 text-sky-400" />
+            <div>
+              <span className="font-mono text-sm sm:text-base font-bold text-sky-300" data-testid="hud-accuracy">
+                {accuracy}%
+              </span>
+              <span className="ml-1 text-[10px] uppercase font-bold text-slate-400 hidden sm:inline">
+                ACC
               </span>
             </div>
           </div>
-        </div>
 
-        {/* Right: Round & Track Minimap Card (Image 1 Top-Right) */}
-        <div className="w-36 sm:w-44 p-2.5 rounded-2xl bg-slate-950/80 border border-slate-800/80 backdrop-blur-md shadow-lg flex flex-col items-end">
-          <div className="flex items-center justify-between w-full text-[11px] font-bold text-slate-300 mb-1">
-            <span>Round</span>
-            <span className="text-white font-mono">{round}</span>
+          {/* Words Left / Countdown Timer */}
+          <div className="flex items-center gap-1.5">
+            {modeSpec?.type === 'time' || remainingMs !== null ? (
+              <>
+                <Clock className="w-3.5 h-3.5 text-amber-400" />
+                <span className="font-mono text-xs sm:text-sm font-bold text-amber-300">
+                  {formatTimer(remainingMs)}
+                </span>
+              </>
+            ) : (
+              <>
+                <Activity className="w-3.5 h-3.5 text-slate-400" />
+                <span className="font-mono text-xs sm:text-sm font-bold text-slate-200">
+                  {wordsRemaining} <span className="text-[10px] text-slate-400 font-normal">words left</span>
+                </span>
+              </>
+            )}
           </div>
-          <div className="flex items-center gap-1 text-[11px] text-cyan-400 font-medium mb-2">
-            <MapPin size={11} />
-            <span>{trackName}</span>
-          </div>
 
-          {/* Minimap Loop Canvas/SVG with Moving Racer Blips */}
-          <div className="relative w-28 sm:w-32 h-16 border border-slate-800/60 rounded-xl bg-slate-900/60 flex items-center justify-center p-1 overflow-hidden">
-            <svg viewBox="0 0 100 50" className="w-full h-full stroke-slate-600 fill-none stroke-[2.5]">
-              {/* Circuit loop path */}
-              <path
-                d="M 15 25 C 15 10, 35 10, 45 15 C 55 20, 75 10, 85 20 C 92 30, 85 42, 65 42 C 45 42, 35 30, 25 35 C 18 38, 15 35, 15 25 Z"
-                className="stroke-slate-700/80"
-              />
-              {/* Start/finish hash */}
-              <line x1="15" y1="20" x2="15" y2="30" stroke="#ef4444" strokeWidth="2" />
-
-              {/* Racer blips placed along the minimap */}
-              {racers.map((racer, idx) => {
-                const normProg = ((racer.progress || 0) / 100) % 1;
-                // Parametric approximation of loop
-                const angle = normProg * Math.PI * 2;
-                const bx = 50 + Math.cos(angle) * 32 + (idx % 2 ? 3 : -3);
-                const by = 25 + Math.sin(angle) * 14;
-                const isUser = racer.isUser || racer.username === 'You' || idx === userRank - 1;
-
-                return (
-                  <circle
-                    key={idx}
-                    cx={Math.max(10, Math.min(90, bx))}
-                    cy={Math.max(10, Math.min(40, by))}
-                    r={isUser ? 3.5 : 2.5}
-                    fill={isUser ? '#a855f7' : racer.color || '#38bdf8'}
-                    stroke={isUser ? '#ffffff' : '#000000'}
-                    strokeWidth="1"
-                    className={isUser ? 'animate-pulse' : ''}
-                  />
-                );
-              })}
-            </svg>
+          {/* Progress */}
+          <div className="hidden md:flex items-center gap-1.5 font-mono text-xs font-bold text-slate-300">
+            <Gauge className="w-3.5 h-3.5 text-indigo-400" />
+            {Math.round(progress)}%
           </div>
         </div>
-      </div>
 
-      {/* ========================================================
-          3. LEFT COLUMN: STANDINGS & RADAR (Image 1)
-      ======================================================== */}
-      <div className="flex items-center justify-between w-full pointer-events-none my-0.5 sm:my-auto">
-        <div className="flex flex-col gap-2 sm:gap-3 pointer-events-auto">
-          {/* Standings List (Places 1 to 6) */}
-          <div className="w-38 sm:w-46 p-1.5 sm:p-2 rounded-xl bg-slate-950/85 border border-slate-800/80 backdrop-blur-md shadow-xl flex flex-col gap-0.5 sm:gap-1">
-            {racers.map((racer, idx) => {
-              const place = idx + 1;
-              const isUser = racer.isUser || racer.username === 'You' || place === userRank;
-
-              return (
-                <div
-                  key={idx}
-                  className={`flex items-center justify-between px-2 py-1 rounded-lg transition-all ${
-                    isUser
-                      ? 'bg-gradient-to-r from-purple-900/60 to-purple-600/40 border border-purple-500/50 shadow-md shadow-purple-950/40'
-                      : 'hover:bg-slate-900/60'
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className={`text-[11px] font-black ${
-                        place === 1
-                          ? 'text-amber-400'
-                          : place === 2
-                          ? 'text-purple-300'
-                          : place === 3
-                          ? 'text-emerald-400'
-                          : 'text-slate-400'
-                      }`}
-                    >
-                      {place === 1 ? '👑 ' : ''}
-                      {place}
-                    </span>
-
-                    <span
-                      className={`text-[11px] font-bold truncate max-w-[75px] sm:max-w-[85px] ${
-                        isUser ? 'text-white drop-shadow' : 'text-slate-300'
-                      }`}
-                    >
-                      {isUser ? 'You' : racer.name || racer.username}
-                    </span>
-                  </div>
-
-                  {/* Real Car Miniature Artwork */}
-                  {racer.image ? (
-                    <img
-                      src={racer.image}
-                      alt="Car"
-                      className="w-6 h-3.5 object-cover rounded border border-white/20 shadow-sm"
-                      title={racer.carName || 'Supercar'}
-                    />
-                  ) : (
-                    <div
-                      className="w-5 h-2.5 rounded-xs border border-black/40 shadow-sm"
-                      style={{ backgroundColor: racer.color || '#3b82f6' }}
-                      title={racer.carName || 'Supercar'}
-                    />
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Track Radar Compass (Shown on larger displays) */}
-          <div className="hidden 2xl:flex w-16 h-16 rounded-full bg-slate-950/80 border border-cyan-500/30 backdrop-blur-md relative items-center justify-center shadow-lg">
-            {/* North marker */}
-            <span className="absolute top-1 text-[8px] font-bold text-cyan-400">N</span>
-            <span className="absolute bottom-1 text-[8px] font-bold text-slate-500">S</span>
-
-            {/* Rotating radar sweep */}
-            <div className="w-13 h-13 rounded-full border border-dashed border-slate-700/60 relative flex items-center justify-center">
-              <div className="w-2 h-2 rounded-full bg-purple-500 shadow-[0_0_8px_#a855f7]" />
-              <div className="absolute top-1.5 right-2 w-1.5 h-1.5 rounded-full bg-red-500" />
-              <div className="absolute bottom-2 left-2 w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ========================================================
-          4. BOTTOM ROW: CAR DRAWER + PROMPT + SPEEDOMETER (Image 1)
-      ======================================================== */}
-      <div className="w-full flex items-end justify-between gap-2 sm:gap-3 pointer-events-auto z-20 shrink-0">
-        {/* Bottom-Left: "Change Your Car" Drawer & Carousel */}
-        <div className="p-2 sm:p-2.5 rounded-xl bg-slate-950/85 border border-slate-800/80 backdrop-blur-xl shadow-2xl flex flex-col gap-1.5 max-w-[280px] sm:max-w-sm shrink-0">
-          <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-300">
-            <div className="w-1.5 h-1.5 rounded-full bg-cyan-400 shadow-[0_0_6px_#38bdf8]" />
-            <span>Change Your Car</span>
-          </div>
-
-          {/* Carousel thumbnails */}
-          <div className="flex items-center gap-1 sm:gap-1.5">
-            <button
-              onClick={handlePrevCar}
-              className="w-6 h-9 sm:w-7 sm:h-11 rounded-lg bg-slate-900 hover:bg-slate-800 flex items-center justify-center text-slate-400 hover:text-white transition shrink-0"
-            >
-              <ChevronLeft size={15} />
-            </button>
-
-            <div className="flex items-center gap-1 sm:gap-1.5 overflow-hidden py-0.5">
-              {CAR_CATALOG.slice(carCarouselIndex, carCarouselIndex + 4).map((car) => {
-                const isSelected = selectedCar?.id === car.id;
-                return (
-                  <button
-                    key={car.id}
-                    onClick={() => {
-                      onSelectCar(car);
-                      racingAudio.playKey(true);
-                    }}
-                    className={`relative w-11 h-9 sm:w-13 sm:h-11 rounded-lg flex flex-col items-center justify-center border transition-all ${
-                      isSelected
-                        ? 'border-cyan-400 bg-slate-800 shadow-[0_0_12px_rgba(6,182,212,0.4)] scale-105'
-                        : 'border-slate-800 bg-slate-900/80 hover:border-slate-700'
-                    }`}
-                  >
-                    {/* Real Car Miniature Artwork */}
-                    {car.image ? (
-                      <img
-                        src={car.image}
-                        alt={car.name}
-                        className="w-9.5 h-5 sm:w-11 sm:h-6.5 object-cover rounded shadow-sm"
-                      />
-                    ) : (
-                      <div
-                        className="w-7 h-3.5 rounded-xs border border-white/20 shadow-sm"
-                        style={{ backgroundColor: car.color }}
-                      />
-                    )}
-                    {isSelected && (
-                      <div className="absolute top-0.5 right-0.5 w-3 h-3 rounded-full bg-cyan-500 flex items-center justify-center text-slate-950 shadow-md">
-                        <Check size={8} strokeWidth={3} />
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              onClick={handleNextCar}
-              className="w-6 h-9 sm:w-7 sm:h-11 rounded-lg bg-slate-900 hover:bg-slate-800 flex items-center justify-center text-slate-400 hover:text-white transition shrink-0"
-            >
-              <ChevronRight size={15} />
-            </button>
-          </div>
-
-          {/* Active Car info footer */}
-          <div className="flex items-center justify-between pt-0.5 border-t border-slate-800/80 text-[10px] sm:text-xs">
-            <span className="font-bold text-white tracking-wide truncate max-w-[120px]">
-              {selectedCar?.name || 'Shadow V12'}
+        {/* Right Controls: Audio, 2D/3D Toggle, Quit */}
+        <div className="flex items-center gap-1.5 ml-auto">
+          {overtakeBanner && (
+            <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 px-2.5 py-0.5 text-[11px] font-black text-emerald-300 animate-bounce">
+              <ChevronUp className="w-3.5 h-3.5" />
+              {overtakeBanner}
             </span>
-            <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold text-[9px] border border-amber-500/40">
-              {selectedCar?.tier || 'Legendary'}
-            </span>
-          </div>
-        </div>
+          )}
 
-        {/* Bottom Center: Encouraging Race Motivational Bar (Image 1) */}
-        <div className="hidden lg:flex flex-col items-center justify-center text-center pb-1 pointer-events-none">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-300 drop-shadow">
-            <span>Keep typing. Keep moving.</span>
-            <span>🚀</span>
-          </div>
-          {/* Subtle neon progress pill */}
-          <div className="w-40 sm:w-56 h-1 rounded-full bg-slate-800 mt-1 overflow-hidden">
-            <div
-              className="h-full bg-gradient-to-r from-sky-400 to-purple-500 transition-all duration-200"
-              style={{ width: `${Math.min(100, (currentLetterCount / totalLetters) * 100)}%` }}
-            />
-          </div>
-        </div>
+          {onToggle2D && (
+            <button
+              type="button"
+              onClick={onToggle2D}
+              title={prefer2D ? 'Switch to 3D graphics' : 'Switch to low-power 2D view'}
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 px-2.5 py-1.5 text-[11px] font-semibold text-slate-300 transition"
+            >
+              <Eye className="w-3.5 h-3.5 text-sky-400" />
+              {prefer2D ? '3D' : '2D'}
+            </button>
+          )}
 
-        {/* Bottom-Right: Neon Circular Speedometer Dial (Image 1: 143 KM/H, Gear 4) */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-          {/* Nitro Activation Button */}
           <button
-            onClick={() => {
-              if (nitroPercent >= 50 && !isNitroActive) {
-                onActivateNitro();
-                racingAudio.playNitro();
-              }
-            }}
-            disabled={nitroPercent < 50 || isNitroActive}
-            className={`flex flex-col items-center justify-center w-10 h-10 sm:w-12 sm:h-12 rounded-xl border transition-all ${
-              isNitroActive
-                ? 'bg-cyan-500 text-white border-cyan-300 shadow-[0_0_20px_#06b6d4] animate-pulse'
-                : nitroPercent >= 50
-                ? 'bg-slate-900/90 text-cyan-400 border-cyan-500/50 hover:bg-cyan-950/60 shadow-lg active:scale-95'
-                : 'bg-slate-900/40 text-slate-600 border-slate-800 cursor-not-allowed'
+            type="button"
+            onClick={toggleMasterMute}
+            title={audioSettings.isMuted ? 'Unmute audio' : 'Mute all audio'}
+            className={`rounded-xl border p-1.5 transition ${
+              audioSettings.isMuted
+                ? 'border-rose-500/35 bg-rose-500/10 text-rose-300'
+                : 'border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800'
             }`}
-            title="Press SPACE or Click for Nitro!"
+            aria-label={audioSettings.isMuted ? 'Unmute audio' : 'Mute audio'}
           >
-            <Zap size={15} className={nitroPercent >= 50 ? 'fill-cyan-400' : ''} />
-            <span className="text-[8px] sm:text-[9px] font-black tracking-wider uppercase mt-0.5">
-              {isNitroActive ? 'BOOST' : 'NITRO'}
-            </span>
+            {audioSettings.isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>
 
-          {/* Speedometer Gauge */}
-          <div className="relative w-20 h-20 sm:w-24 sm:h-24 md:w-26 md:h-26 rounded-full bg-slate-950/90 border-2 border-cyan-500/40 backdrop-blur-xl shadow-[0_0_24px_rgba(6,182,212,0.3)] flex flex-col items-center justify-center p-1">
-            {/* Outer Circular Speed Arc SVG */}
-            <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full -rotate-90">
-              {/* Background track */}
-              <circle
-                cx="50"
-                cy="50"
-                r="42"
-                stroke="rgba(30, 41, 59, 0.8)"
-                strokeWidth="6"
-                fill="none"
-              />
-              {/* Active illuminated speed ring */}
-              <circle
-                cx="50"
-                cy="50"
-                r="42"
-                stroke="url(#speedoGrad)"
-                strokeWidth="6"
-                fill="none"
-                strokeDasharray="264"
-                strokeDashoffset={264 - (264 * Math.min(220, clampedSpeed)) / 220}
-                strokeLinecap="round"
-                className="transition-all duration-150"
-              />
-              <defs>
-                <linearGradient id="speedoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#38bdf8" />
-                  <stop offset="70%" stopColor="#818cf8" />
-                  <stop offset="100%" stopColor="#ec4899" />
-                </linearGradient>
-              </defs>
-            </svg>
+          <button
+            type="button"
+            onClick={() => setAudioOpen((v) => !v)}
+            title="Sound settings"
+            className="rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 p-1.5 text-slate-300 transition"
+            aria-label="Audio mixer"
+          >
+            <SlidersHorizontal className="w-4 h-4" />
+          </button>
 
-            {/* Needle line */}
-            <div
-              className="absolute w-0.5 h-7 sm:h-8 md:h-9 bg-gradient-to-t from-transparent to-cyan-300 origin-bottom transition-transform duration-100 shadow-[0_0_8px_#38bdf8]"
-              style={{
-                bottom: '50%',
-                transform: `rotate(${needleAngle}deg)`,
-              }}
-            />
+          {onLeaveRace && (
+            <button
+              type="button"
+              onClick={onLeaveRace}
+              className="inline-flex items-center gap-1 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-2.5 py-1.5 text-[11px] font-semibold text-rose-300 transition"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Leave</span>
+            </button>
+          )}
+        </div>
 
-            {/* Digital Speed Value */}
-            <div className="flex flex-col items-center z-10">
-              <span className="text-xl sm:text-2xl md:text-3xl font-black italic tracking-tighter text-white drop-shadow-[0_0_12px_rgba(255,255,255,0.7)] font-mono leading-none">
-                {Math.round(clampedSpeed)}
-              </span>
-              <span className="text-[8px] sm:text-[9px] font-black tracking-widest text-cyan-400 uppercase mt-0.5">
-                KM/H
-              </span>
-
-              {/* Digital Gear Box (Image 1: '4') */}
-              <div className="mt-0.5 w-4 h-4 sm:w-4.5 sm:h-4.5 rounded-full bg-slate-900 border border-slate-700/80 flex items-center justify-center text-[9px] sm:text-[10px] font-black text-purple-300 shadow-inner">
-                {gear}
-              </div>
+        {/* Audio Mixer Popover */}
+        {audioOpen && (
+          <div className="absolute right-3 top-12 z-40 w-60 rounded-2xl border border-slate-700 bg-slate-950 p-3.5 shadow-2xl space-y-3 text-xs">
+            <div className="flex items-center justify-between font-bold text-white">
+              <span>Audio Mixer</span>
+              <button
+                type="button"
+                onClick={() => setAudioOpen(false)}
+                className="text-slate-400 hover:text-white text-[11px]"
+              >
+                Done
+              </button>
             </div>
+            <div>
+              <div className="flex justify-between text-[11px] text-slate-400 mb-1">
+                <span>Master Volume</span>
+                <span>{Math.round(audioSettings.masterVolume * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={audioSettings.masterVolume}
+                onChange={(e) => {
+                  racingAudio.unlockFromGesture();
+                  racingAudio.setMasterVolume(Number(e.target.value));
+                  syncAudioUI();
+                }}
+                className="w-full accent-sky-400"
+              />
+            </div>
+            <label className="flex items-center justify-between cursor-pointer text-slate-300">
+              <span>Engine Synth</span>
+              <input
+                type="checkbox"
+                checked={!audioSettings.engineMuted}
+                onChange={(e) => {
+                  racingAudio.unlockFromGesture();
+                  racingAudio.setEngineMuted(!e.target.checked);
+                  syncAudioUI();
+                }}
+                className="accent-sky-400"
+              />
+            </label>
+            <label className="flex items-center justify-between cursor-pointer text-slate-300">
+              <span>Race SFX & Key Ticks</span>
+              <input
+                type="checkbox"
+                checked={!audioSettings.sfxMuted}
+                onChange={(e) => {
+                  racingAudio.unlockFromGesture();
+                  racingAudio.setSfxMuted(!e.target.checked);
+                  syncAudioUI();
+                }}
+                className="accent-sky-400"
+              />
+            </label>
           </div>
+        )}
+      </div>
+
+      {/* Live Mini Standings Strip */}
+      {rankedRacers.length > 1 && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5">
+          {rankedRacers.map((r) => {
+            const isMe = r.userId === localUserId;
+            return (
+              <div
+                key={r.userId}
+                className={`rounded-xl border px-2.5 py-1.5 text-[11px] ${
+                  isMe
+                    ? 'border-sky-500/50 bg-sky-950/35'
+                    : 'border-slate-800 bg-slate-950/80'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-mono font-black text-slate-400">#{r.rank}</span>
+                  <span className="font-semibold text-white truncate flex-1">{r.username}</span>
+                  {r.isBot && <Bot className="w-3 h-3 text-violet-300 shrink-0" />}
+                  <span className="font-mono font-bold text-emerald-400">{Math.round(r.wpm || 0)}</span>
+                </div>
+                <div className="mt-1 h-1 rounded-full bg-slate-800 overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-150"
+                    style={{
+                      width: `${Math.max(3, Math.min(100, r.progress || 0))}%`,
+                      backgroundColor: r.carConfig?.paintColor || '#38bdf8',
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Typing Passage Box */}
+      <div
+        onClick={() => {
+          handleUnlockAudio();
+          inputRef.current?.focus();
+        }}
+        className={`relative rounded-2xl border p-3.5 sm:p-5 bg-slate-950/95 shadow-inner cursor-text transition ${
+          wrongChar
+            ? 'border-rose-500/65 ring-1 ring-rose-500/30'
+            : focused
+              ? 'border-sky-500/45 ring-1 ring-sky-500/20'
+              : 'border-slate-800'
+        }`}
+        data-testid="typing-passage-box"
+      >
+        {/* Accessible hidden/mobile input */}
+        <input
+          ref={inputRef}
+          type="text"
+          value=""
+          onChange={handleInputChange}
+          onKeyDown={handleInputKeyDown}
+          onPaste={(e) => e.preventDefault()}
+          onDrop={(e) => e.preventDefault()}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          disabled={racePhase !== 'racing'}
+          autoCapitalize="none"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
+          aria-label="Race typing input"
+          data-testid="race-typing-input"
+          className="absolute inset-0 opacity-0 w-full h-full cursor-text z-10"
+        />
+
+        <div className="flex items-center justify-between text-[11px] text-slate-400 mb-2">
+          <span>
+            {racePhase === 'countdown'
+              ? `Starting in ${countdownSeconds > 0 ? countdownSeconds : 'GO'}... Fingers ready!`
+              : wrongChar
+                ? `Wrong key "${wrongChar === ' ' ? 'SPACE' : wrongChar}" — type "${
+                    passageText[verifiedIndex] === ' ' ? 'SPACE' : passageText[verifiedIndex] || ''
+                  }" to continue advancing`
+                : 'Type the highlighted passage — accurate speed powers your car!'}
+          </span>
+          {!focused && racePhase === 'racing' && (
+            <span className="rounded bg-amber-500/20 border border-amber-500/40 px-2 py-0.5 text-amber-300 font-semibold">
+              Tap here to focus keyboard
+            </span>
+          )}
+        </div>
+
+        <div className="relative h-24 sm:h-28 overflow-y-auto pr-1 font-mono text-base sm:text-xl leading-relaxed tracking-wide select-none break-words">
+          {renderedPassage}
         </div>
       </div>
     </div>
   );
-};
-
-export default RacingHUD;
+}
