@@ -164,8 +164,8 @@ const startServer = async () => {
       console.log('⚠️ PURGE_DATABASE=true detected. Purging all database collections...');
       const { cleanAllData } = require('./scripts/cleanData');
       await cleanAllData({ exitOnComplete: false });
-    } else if (existingUserCount === 0 || existingPostCount === 0 || process.env.SEED_DATABASE === 'true') {
-      console.log(`🌱 Empty database or no posts detected (${existingUserCount} users, ${existingPostCount} posts). Running seed script...`);
+    } else if (process.env.SEED_DATABASE === 'true') {
+      console.log(`🌱 SEED_DATABASE=true detected (${existingUserCount} users, ${existingPostCount} posts). Running seed script...`);
       await seedDatabase();
     } else {
       console.log(` Live database ready (${existingUserCount} users, ${existingPostCount} posts present).`);

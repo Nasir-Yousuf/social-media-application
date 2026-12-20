@@ -402,7 +402,10 @@ exports.getFollowing = async (req, res) => {
 exports.getCourseDirectory = async (req, res) => {
   try {
     const currentUserId = req.user ? req.user._id : null;
-    const members = await User.find({ isApproved: true })
+    const members = await User.find({
+      isApproved: true,
+      username: { $not: /^guest(_\d+)?$/ },
+    })
       .select('name username bio avatarUrl role createdAt')
       .sort({ role: 1, name: 1 })
       .lean();
@@ -447,6 +450,7 @@ exports.getSuggestions = async (req, res) => {
     const suggestions = await User.find({
       _id: { $nin: followingIds },
       isApproved: true,
+      username: { $not: /^guest(_\d+)?$/ },
     })
       .select('name username bio avatarUrl role')
       .limit(5)

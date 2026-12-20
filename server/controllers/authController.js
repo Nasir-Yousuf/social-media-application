@@ -272,22 +272,25 @@ exports.getMe = async (req, res) => {
   }
 };
 
-// Guest Login (allows exploring Clearfeed without registering or entering credentials)
+// Guest Login (uses a single shared guest account so guests don't flood the user database)
 exports.guestLogin = async (req, res) => {
   try {
-    // Generate distinct guest user so multiple testers/browsers don't collide on calls/chat
-    const guestNum = Math.floor(1000 + Math.random() * 9000);
-    const guestUsername = `guest_${guestNum}`;
-    const guestUser = new User({
-      name: `Guest Explorer #${guestNum}`,
-      username: guestUsername,
-      email: `guest_${guestNum}@clearfeed.local`,
-      password: `GuestPass#${guestNum}#2026`,
-      bio: 'Exploring Clearfeed as a guest community visitor.',
-      avatarUrl: `https://api.dicebear.com/7.x/bottts/png?seed=${guestUsername}`,
-      role: 'student',
-      isApproved: true,
-    });
+    const guestUsername = 'guest';
+    const guestEmail = 'guest@clearfeed.local';
+    let guestUser = await User.findOne({ username: guestUsername });
+
+    if (!guestUser) {
+      guestUser = new User({
+        name: 'Guest Explorer',
+        username: guestUsername,
+        email: guestEmail,
+        password: `GuestPass#${Date.now()}#2026`,
+        bio: 'Exploring Clearfeed as a guest community visitor.',
+        avatarUrl: 'https://api.dicebear.com/7.x/bottts/png?seed=clearfeed_guest',
+        role: 'student',
+        isApproved: true,
+      });
+    }
 
     const clientIp = getClientIp(req);
     const userAgent = req.headers ? req.headers['user-agent'] || '' : '';
